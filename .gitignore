@@ -26,6 +26,7 @@ ringworld-*.jar
 .DS_Store
 .idea/
 *.iml
+/build.sh
 
 # Local scratch and staging output
 work/
@@ -56,3 +57,4 @@ hs_err_pid*
 # A deployed server.properties may contain an RCON password. Version only the
 # blank example under deploy/server/.
 deploy/server/server.properties
+
