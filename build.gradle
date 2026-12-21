@@ -356,7 +356,7 @@ loom {
 			runDir qualificationRunDirectory("run-atlas-ui")
 			vmArg "-Dringworld.atlasUiTest=true"
 			vmArg "-Dringworld.projectionGpuProbe=true"
-			vmArg "-Dringworld.atlasUiExpectedBuildLabel=${project.release_label} · ${project.mod_version}"
+			vmArg "-Dringworld.atlasUiExpectedBuildLabel=${project.release_label} - ${project.mod_version}"
 			// Minecraft login names are limited to 16 characters.
 			programArgs "--username", "AtlasUiTester"
 		}
@@ -1179,7 +1179,8 @@ def requireHandoffShaderBindingContract = {
 	def proxyFragment = proxyFragmentFile.isFile()
 			? proxyFragmentFile.getText("UTF-8") : ""
 	if (!proxyFragment.contains("uniform vec2 RingWorldLegacyStreaming;")
-			|| !proxyFragment.contains("proxyAlpha = max(proxyAlpha, streamingProxyAlpha);")) {
+			|| !proxyFragment.contains("float fillAlpha = max(proxyAlpha, streamingProxyAlpha);")
+			|| !proxyFragment.contains("float coverageAlpha = settledWater ? 1.0 : fillAlpha;")) {
 		throw new GradleException(
 				"${proxyFragmentFile} does not consume the streaming-coverage uniform")
 	}

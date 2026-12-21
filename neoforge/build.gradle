@@ -125,7 +125,7 @@ neoForge {
             systemProperty 'ringworld.atlasUiTest', 'true'
             systemProperty 'ringworld.projectionGpuProbe', 'true'
             systemProperty 'ringworld.atlasUiExpectedBuildLabel',
-                    "${rootProject.release_label} · ${rootProject.mod_version}"
+                    "${rootProject.release_label} - ${rootProject.mod_version}"
             programArgument '--username'
             programArgument 'AtlasUiTester'
         }

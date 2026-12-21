@@ -309,7 +309,7 @@ def main() -> None:
         require(jar.read('LICENSE-RINGWORLD.txt') == (ROOT / 'LICENSE').read_bytes(), 'Candidate MPL mismatch')
         identity = dict(line.split('=', 1) for line in jar.read('ringworld-build.properties').decode('utf-8').splitlines()
                         if '=' in line and not line.startswith('#'))
-    label = identity['releaseLabel'] + ' · ' + identity['artifactVersion']
+    label = identity['releaseLabel'] + ' - ' + identity['artifactVersion']
     output.mkdir(parents=True)
     candidate = output / args.candidate.name; shutil.copy2(args.candidate, candidate)
     sha = digest(candidate)

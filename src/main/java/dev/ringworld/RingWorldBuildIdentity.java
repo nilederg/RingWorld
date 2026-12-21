@@ -20,7 +20,7 @@ public final class RingWorldBuildIdentity {
     }
 
     public static String displayLabel() {
-        return releaseLabel() + " · " + artifactVersion();
+        return releaseLabel() + " - " + artifactVersion();
     }
 
     private static Identity load() {
