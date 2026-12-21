@@ -72,9 +72,9 @@
     "metadataPath": "gradle/verification-metadata.xml",
     "verifyMetadata": true,
     "verifySignatures": false,
-    "componentCount": 378,
-    "artifactCount": 770,
-    "sha256PinCount": 770,
+    "componentCount": 379,
+    "artifactCount": 780,
+    "sha256PinCount": 780,
     "requiredArtifacts": [
       {
         "group": "net.fabricmc",
