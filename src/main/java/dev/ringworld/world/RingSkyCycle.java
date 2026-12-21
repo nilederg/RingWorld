@@ -24,10 +24,12 @@ public final class RingSkyCycle {
 
     private RingSkyCycle() { }
 
-    /** Keeps one inertially fixed star field while the local tangent frame rotates. */
-    public static float starFieldAngleRadians(RingGeometry geometry, double cameraX) {
+    /** Keeps one star field fixed to the ring's rotation while the local tangent frame rotates. */
+    public static float starFieldAngleRadians(RingGeometry geometry, double cameraX, long gameTime) {
         if (geometry == null) throw new IllegalArgumentException("ring geometry is required");
-        return (float)-geometry.angleAt(cameraX);
+        // Angle in radians
+        double angle = -geometry.angleAt(cameraX) + (gameTime / 20.0) * geometry.angularVelocity();
+        return (float)(angle - Math.floor(angle / (Math.PI * 2.0)) * (Math.PI * 2.0));
     }
 
     /** Returns a fixed backdrop RGB, or {@code -1} for Minecraft's native atmosphere. */

@@ -78,6 +78,15 @@ public record RingGeometry(int widthBlocks, int circumferenceBlocks, boolean tor
         return physicalRadiusAt(observerY) + radius();
     }
 
+    /** Velocity spinward at the edge of the ring */
+    public double edgeVelocity() { return Math.sqrt(radius() * 32); } // 32 is the gravitational acceleration in blocks/sec^2
+
+    /** Angular velocity of the ring  */
+    public double angularVelocity() { return edgeVelocity() / radius(); }
+
+    /** Rotational period of the ring. Day length if the sun is outside. */
+    public double period() { return 2.0 * Math.PI / angularVelocity(); }
+
     /**
      * Conservative distance from an observer to the opposite reference
      * surface at the farther finite-width edge.

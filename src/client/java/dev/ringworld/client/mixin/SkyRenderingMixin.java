@@ -86,7 +86,7 @@ abstract class SkyRenderingMixin {
                 poseStack.mulPose(Axis.YP.rotationDegrees(-90.0F));
                 poseStack.mulPose(Axis.XP.rotation(
                         RingSkyCycle.starFieldAngleRadians(
-                                geometry, camera.getPosition().x)));
+                                geometry, camera.getPosition().x, level.getGameTime())));
                 RenderSystem.setShaderColor(
                         starBrightness, starBrightness, starBrightness, starBrightness);
                 FogRenderer.setupNoFog();

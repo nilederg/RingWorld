@@ -482,6 +482,14 @@ public final class RingWorldEditorScreen extends Screen {
                 : p == RingWorldCreationUiModel.LARGE ? "Large may take longer to generate."
                 : p == RingWorldCreationUiModel.MEDIUM ? "Medium is the recommended starting size."
                 : "Custom size. Review details before creating.";
+        try {
+            double circum = Integer.parseInt(circumference);
+            double gravity = 32.0;
+            double radius = circum / (2.0 * Math.PI);
+            double velocity = Math.sqrt(gravity * radius);
+            summary = "Spinwise velocity: " + String.format("%1f", velocity) + ", Period: " + String.format("%.1f", circum / velocity) + " s\n" + summary;
+        } catch (NumberFormatException ignored) { }
+
         int summaryY = b.top() + (b.compact() ? 145 : 165);
         drawLines(g, summary, b.x(), summaryY, b.innerWidth(),
                 v.messages().isEmpty() ? ACCENT : ERROR, 2);

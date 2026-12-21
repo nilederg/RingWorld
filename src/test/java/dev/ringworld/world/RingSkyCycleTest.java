@@ -22,13 +22,16 @@ class RingSkyCycleTest {
 
     @Test
     void starFieldCounterRotatesWithCanonicalLongitude() {
-        assertEquals(0.0F, RingSkyCycle.starFieldAngleRadians(GEOMETRY, 0.0), 0.00001F);
-        assertEquals(-(float)(Math.PI / 2.0),
-                RingSkyCycle.starFieldAngleRadians(GEOMETRY, 512.0), 0.00001F);
-        assertEquals(-(float)Math.PI,
-                RingSkyCycle.starFieldAngleRadians(GEOMETRY, 1_024.0), 0.00001F);
-        assertEquals(RingSkyCycle.starFieldAngleRadians(GEOMETRY, 37.25),
-                RingSkyCycle.starFieldAngleRadians(GEOMETRY, 2_085.25), 0.00001F);
+        assertEquals(0.0F, RingSkyCycle.starFieldAngleRadians(GEOMETRY, 0.0, 0), 0.00001F);
+        assertEquals((float)(3.0 * Math.PI / 2.0),
+                RingSkyCycle.starFieldAngleRadians(GEOMETRY, 512.0, 0), 0.00001F);
+        assertEquals((float)Math.PI,
+                RingSkyCycle.starFieldAngleRadians(GEOMETRY, 1_024.0, 0), 0.00001F);
+        assertEquals((float)Math.PI,
+                RingSkyCycle.starFieldAngleRadians(GEOMETRY, 1_024.0, (long) (GEOMETRY.period() * 20.0)), 0.05F);
+        assertEquals(RingSkyCycle.starFieldAngleRadians(GEOMETRY, 37.25, 0),
+                RingSkyCycle.starFieldAngleRadians(GEOMETRY, 2_085.25, 0), 0.00001F);
+        assertEquals((float)(Math.PI * 2 * 3/5), RingSkyCycle.starFieldAngleRadians(GEOMETRY, 0.0, (long) (GEOMETRY.period() * 20.0 * 3 / 5)), 0.05F);
     }
 
     @Test
