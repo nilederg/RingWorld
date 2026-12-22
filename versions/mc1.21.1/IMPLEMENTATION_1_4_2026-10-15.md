@@ -188,8 +188,13 @@ exterior depth and the positive `maxZ+1` outer face are ported. Wall colour mips
 remain opaque, retaining the backport's legacy material coordinate hash. The
 CPU/GPU cloud deck shares one saved-wall-derived height. Flat sky discs are
 removed and ordinary-air backdrop matching is no longer altitude-dependent;
-water, special-effect and other-dimension guards remain. The actual render camera
-being underwater skips Atlas drawing without discarding retained resources.
+water, special-effect and other-dimension guards remain. The Atlas applies no
+aerial haze of its own (reveal 1.0 and zero haze endpoints at every atmosphere
+pressure), leaving rain fade, generation fog and the live/proxy handoff intact
+for a future custom atmosphere shader. The actual render camera being underwater
+keeps drawing the Atlas and applies the live water fog
+(`FogStart`/`FogEnd`/`FogShape`/`FogColor`) so it dissolves into water like
+nearby chunks, without discarding retained resources.
 
 A private backport adaptation removes the ambiguous inverse from physical mesh
 positions: the GPU stream receives intrinsic coordinates through optional mesh

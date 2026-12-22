@@ -1,10 +1,16 @@
 #version 150
 
+#moj_import <fog.glsl>
+
 uniform sampler2D Sampler0;
 uniform sampler2D Sampler1;
 uniform sampler2D Sampler2;
 uniform vec4 ColorModulator;
 uniform vec4 FogColor;
+uniform float FogStart;
+uniform float FogEnd;
+uniform int FogShape;
+uniform float RingWorldWaterFog;
 uniform ivec4 RingWorldLayout;
 uniform vec4 RingWorldVertical;
 uniform vec4 RingWorldHandoff;
@@ -354,7 +360,11 @@ void main() {
         : (0.42 + 0.24 * nightVisibility);
     litTerrain += lampColor * artificialLight * lightPeak;
     float contrast = RingWorldAtlasContrast * smoothstep(0.35, 0.85, surfaceLight.g) * clamp(ColorModulator.y, 0.0, 1.0);
-    reveal = mix(reveal, 1.0, 0.72 * contrast) * (1.0 - clamp(ColorModulator.w, 0.0, 1.0));
+    float airReveal = mix(reveal, 1.0, 0.72 * contrast);
+    // Underwater the Atlas gives up its own air haze; the live water fog below
+    // replaces it, so submerged terrain and nearby chunks dissolve together.
+    float waterFog = clamp(RingWorldWaterFog, 0.0, 1.0);
+    reveal = mix(airReveal, 1.0, waterFog) * (1.0 - clamp(ColorModulator.w, 0.0, 1.0));
     float materialY = dot(litTerrain, vec3(0.2126, 0.7152, 0.0722));
     litTerrain *= 1.0 - 0.20 * (1.0 - smoothstep(0.05, 0.80, materialY)) * contrast * (1.0 - nightVisibility);
     // Dark profiles use exact backdrop RGB at the proxy boundary instead of
@@ -366,5 +376,10 @@ void main() {
     } else if (ColorModulator.x > 0.5) {
         edgeColor = vec3(5.0 / 255.0, 8.0 / 255.0, 16.0 / 255.0);
     }
-    fragColor = vec4(mix(edgeColor, litTerrain, reveal), coverageAlpha);
+    vec4 shaded = vec4(mix(edgeColor, litTerrain, reveal), coverageAlpha);
+    if (waterFog > 0.0) {
+        shaded = linear_fog(shaded, fog_distance(surfaceView, FogShape),
+                FogStart, FogEnd, FogColor);
+    }
+    fragColor = shaded;
 }

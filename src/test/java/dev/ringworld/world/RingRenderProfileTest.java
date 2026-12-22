@@ -19,10 +19,10 @@ class RingRenderProfileTest {
         assertEquals(304.64, profile.proxyFadeStartBlocks(), 1.0e-9);
         assertEquals(439.04, profile.proxyFadeEndBlocks(), 1.0e-9);
         assertEquals(RingRenderProfile.VISUAL_PROFILE_VERSION, profile.visualProfileVersion());
-        assertEquals(0.82, profile.revealNear(), 1.0e-9);
-        assertEquals(0.98, profile.revealFar(), 1.0e-9);
-        assertEquals(0.04, profile.hazeNear(), 1.0e-9);
-        assertEquals(0.16, profile.hazeFar(), 1.0e-9);
+        assertEquals(1.0, profile.revealNear(), 1.0e-9);
+        assertEquals(1.0, profile.revealFar(), 1.0e-9);
+        assertEquals(0.0, profile.hazeNear(), 1.0e-9);
+        assertEquals(0.0, profile.hazeFar(), 1.0e-9);
         assertEquals(1.35, profile.hazeExponent(), 1.0e-9);
         assertEquals(135.168, profile.cloudFadeStartBlocks(), 1.0e-9);
         assertEquals(245.76, profile.cloudFadeEndBlocks(), 1.0e-9);
@@ -97,9 +97,46 @@ class RingRenderProfileTest {
             assertTrue(profile.proxyFadeStartBlocks() < profile.liveFadeStartBlocks());
             assertTrue(profile.proxyFadeEndBlocks() < profile.liveFadeEndBlocks());
             assertTrue(profile.detailStartBlocks() < profile.liveFadeStartBlocks());
-            assertEquals(0.98, profile.revealFar());
-            assertEquals(0.16, profile.hazeFar());
+            assertEquals(1.0, profile.revealFar());
+            assertEquals(0.0, profile.hazeFar());
         }
     }
 
+    @Test
+    void aerialHazeStaysDisabledAtEveryAtmospherePressure() {
+        RingGeometry standard = new RingGeometry(416, 2_048);
+        RingGeometry vacuum = new RingGeometry(416, 2_048, false, 0.0);
+        RingGeometry thin = new RingGeometry(416, 2_048, false, 0.25);
+        RingGeometry dense = new RingGeometry(416, 2_048, false, 4.0);
+
+        RingRenderProfile reference = RingRenderProfile.create(standard, 448.0);
+        assertEquals(RingRenderProfile.HAZE_NEAR, reference.hazeNear(), 0.0);
+        assertEquals(RingRenderProfile.HAZE_FAR, reference.hazeFar(), 0.0);
+        assertEquals(RingRenderProfile.HAZE_EXPONENT, reference.hazeExponent(), 0.0);
+
+        for (RingGeometry geometry : new RingGeometry[]{standard, vacuum, thin, dense}) {
+            RingRenderProfile profile = RingRenderProfile.create(geometry, 448.0);
+            // The Atlas carries no aerial haze of its own; a custom atmosphere
+            // shader owns it instead.
+            assertEquals(0.0, profile.hazeNear(), 0.0);
+            assertEquals(0.0, profile.hazeFar(), 0.0);
+            assertEquals(1.0, profile.revealNear(), 0.0);
+            assertEquals(1.0, profile.revealFar(), 0.0);
+            // Every other visual transition stays exactly where the layout put it.
+            assertEquals(reference.liveFadeEndBlocks(), profile.liveFadeEndBlocks(), 0.0);
+            assertEquals(reference.cloudFadeEndBlocks(), profile.cloudFadeEndBlocks(), 0.0);
+            assertEquals(reference.proxyFadeEndBlocks(), profile.proxyFadeEndBlocks(), 0.0);
+        }
+    }
+
+    @Test
+    void scaledHazeKeepsTheReferenceOpacityAtOneAtmosphere() {
+        assertEquals(RingRenderProfile.HAZE_NEAR,
+                RingRenderProfile.scaledHaze(RingRenderProfile.HAZE_NEAR, 1.0), 0.0);
+        assertEquals(0.0, RingRenderProfile.scaledHaze(RingRenderProfile.HAZE_FAR, 0.0), 0.0);
+        assertEquals(0.0, RingRenderProfile.scaledHaze(0.75, 0.0), 0.0);
+        assertTrue(RingRenderProfile.scaledHaze(0.16, 8.0)
+                > RingRenderProfile.scaledHaze(0.16, 4.0));
+        assertTrue(RingRenderProfile.scaledHaze(0.16, 8.0) < 1.0);
+    }
 }

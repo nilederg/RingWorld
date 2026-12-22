@@ -128,8 +128,6 @@ public final class RingSurfaceTextureRenderer {
     public static void render(PoseStack matrices, RingGeometry geometry, Vec3 camera,
                               float rain) {
         beginLegacyProxyFrame();
-        if (Minecraft.getInstance().gameRenderer.getMainCamera().getFluidInCamera()
-                == net.minecraft.world.level.material.FogType.WATER) return;
         RingTerrainAtlas atlas = DhAtlasSupport.select();
         // Never fall through to buffers left by another world while the
         // current world's atlas is absent or has no trustworthy cells. Session
@@ -187,6 +185,11 @@ public final class RingSurfaceTextureRenderer {
         legacyStreamingFadeStartBlocks = (float)streamingCoverage.fadeStartBlocks();
         legacyStreamingOpaqueFromBlocks = (float)streamingCoverage.opaqueFromBlocks();
         shader.safeGetUniform("RingWorldAtlasContrast").set(dev.ringworld.client.RingAtlasContrast.strength());
+        // The actual render camera decides: underwater the Atlas gives up its
+        // air haze and the live water fog is applied in the fragment shader.
+        shader.safeGetUniform("RingWorldWaterFog").set(
+                client.gameRenderer.getMainCamera().getFluidInCamera()
+                        == net.minecraft.world.level.material.FogType.WATER ? 1.0F : 0.0F);
         shader.safeGetUniform("RingWorldLayerBand").set(dev.ringworld.world.RingLayerBand.bandWidth());
         // The CPU Atlas can complete several frames before its GPU mesh replaces the preview.
         // Leave the previous bounds in force through texture-only uploads.

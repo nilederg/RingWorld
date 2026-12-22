@@ -193,6 +193,9 @@ final class RingSurfaceGpu {
                 shader.safeGetUniform("ProjMat").set(projection);
                 shader.safeGetUniform("ColorModulator").set(RenderSystem.getShaderColor());
                 shader.safeGetUniform("FogColor").set(RenderSystem.getShaderFogColor());
+                shader.safeGetUniform("FogStart").set(RenderSystem.getShaderFogStart());
+                shader.safeGetUniform("FogEnd").set(RenderSystem.getShaderFogEnd());
+                shader.safeGetUniform("FogShape").set(RenderSystem.getShaderFogShape().getIndex());
                 shader.apply();
                 // The base and rims remain continuous. Only skip extra faces that
                 // have fully faded, including a guard for centred end footprints.

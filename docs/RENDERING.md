@@ -304,6 +304,23 @@ and exponent, and the curved-cloud fade are named values in versioned
 `RingRenderProfile` policy rather than shader literals. Real chunks remain
 authoritative geometry.
 
+The two haze endpoints are the reference opacity of the atmosphere at one
+standard atmosphere of surface pressure. `RingRenderProfile.create` passes them
+through Beer-Lambert (`1 - (1 - haze)^atmosphereAtm`). Both endpoints are
+currently held at zero and the reveal strengths at 1.0 in every atmosphere, so
+the Atlas carries no aerial haze of its own (visual profile 8); the Beer-Lambert
+scaling stays wired for a future custom atmosphere shader, which will own aerial
+haze instead.
+
+When the actual render camera is in water the Atlas is still drawn, but the
+submerged proxy applies the live shader fog: `RingSurfaceTextureRenderer`
+publishes the camera's water state as `RingWorldWaterFog`, `RingSurfaceGpu`
+uploads vanilla's `FogStart`, `FogEnd` and `FogShape`, and the surface fragment
+shader mixes its colour through `fog_distance(surfaceView, FogShape)` with the
+live `FogColor`. Submerged Atlas terrain therefore dissolves into the water fog
+exactly like nearby real chunks and there is no far-ring ghost; rain fade,
+generation fog and the live/proxy handoff are unchanged.
+
 Visual profile 5 retains profile 4's terrain reveal of 0.52 toward 0.98 and
 distance haze of 0.04–0.16, keeps proxy opacity at 68%–98% of effective view
 distance, and retains complete-cylinder far-depth handling. Its policy change

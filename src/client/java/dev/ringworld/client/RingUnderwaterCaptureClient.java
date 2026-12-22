@@ -78,7 +78,7 @@ public final class RingUnderwaterCaptureClient {
             return true;
         }
         if (stage == NAMES.length) {
-            RingWorldMod.LOGGER.info("[underwater-capture] PASS: camera fluid assertions, above/submerged/surface/resurfaced/reload/reload-resurfaced/camera-only; pixel review required");
+            RingWorldMod.LOGGER.info("[underwater-capture] PASS: camera fluid assertions, drawn Atlas in every state, above/submerged/surface/resurfaced/reload/reload-resurfaced/camera-only; pixel review required");
             client.stop();
             return true;
         }
@@ -103,18 +103,18 @@ public final class RingUnderwaterCaptureClient {
             if (reload.isCompletedExceptionally()) return fail(client, "reload failed");
         }
         // Sodium can legitimately omit the whole sky pass underwater. After
-        // reload its Atlas buffers stay absent until resurfacing; require their
-        // recovery in stage 5 instead of waiting forever in submerged stage 4.
+        // a submerged reload its Atlas buffers can stay absent until
+        // resurfacing, so only the submerged reload skips the ready wait;
+        // every state still asserts that the Atlas was actually drawn.
         if (stage != 4 && !RingSurfaceTextureRenderer.captureReady()) { settle = 0; return true; }
         FogType expected = stage == 0 || stage == 3 || stage == 5 ? FogType.NONE : FogType.WATER;
         if (client.gameRenderer.getMainCamera().getFluidInCamera() != expected
                 || !client.level.getChunkSource().hasChunk(32, 0)
                 || !client.levelRenderer.hasRenderedAllSections()) { settle = 0; return true; }
         if (++settle < 120) return true;
-        if (expected == FogType.WATER && RingSurfaceTextureRenderer.legacyProxyDrawnThisFrame() != 0.0F)
-            return fail(client, "Atlas was drawn for a submerged render camera");
-        if (expected == FogType.NONE && RingSurfaceTextureRenderer.legacyProxyDrawnThisFrame() != 1.0F)
-            return fail(client, "Atlas did not recover above water");
+        if (RingSurfaceTextureRenderer.legacyProxyDrawnThisFrame() != 1.0F)
+            return fail(client, "Atlas was not drawn for a "
+                    + (expected == FogType.WATER ? "submerged" : "dry") + " render camera");
         if (stage == 6 && client.player.isEyeInFluid(net.minecraft.tags.FluidTags.WATER))
             return fail(client, "camera-only control requires a dry player");
         RingWorldMod.LOGGER.info("[underwater-capture] {} fluid={} camera={} atlasReady={}",

@@ -35,7 +35,7 @@ public record RingRenderProfile(
      * Increment when visual-policy semantics change enough that comparison
      * captures need to identify a different profile.
      */
-    public static final int VISUAL_PROFILE_VERSION = 7;
+    public static final int VISUAL_PROFILE_VERSION = 8;
     public static final double LIVE_FADE_START_FACTOR = 0.90;
     public static final double LIVE_FADE_END_FACTOR = 1.02;
     public static final double PROXY_FADE_START_FACTOR = 0.68;
@@ -54,10 +54,16 @@ public record RingRenderProfile(
     public static final int MAX_WIDTH_BANDS = 128;
     public static final int TARGET_MESH_STEP_BLOCKS = 8;
     public static final int POSITION_TEXTURE_COLOR_VERTEX_BYTES = 24;
-    public static final double REVEAL_NEAR = 0.82;
-    public static final double REVEAL_FAR = 0.98;
-    public static final double HAZE_NEAR = 0.04;
-    public static final double HAZE_FAR = 0.16;
+    /**
+     * The Atlas applies no aerial haze of its own: reveal stays at 1.0 and both
+     * haze endpoints are zero in every atmosphere, leaving rain fade,
+     * generation fog and the live/proxy handoff untouched. A future custom
+     * atmosphere shader owns aerial haze instead of competing with this one.
+     */
+    public static final double REVEAL_NEAR = 1.0;
+    public static final double REVEAL_FAR = 1.0;
+    public static final double HAZE_NEAR = 0.0;
+    public static final double HAZE_FAR = 0.0;
     public static final double HAZE_EXPONENT = 1.35;
 
     public static RingRenderProfile create(RingGeometry geometry, double viewDistanceBlocks) {
@@ -113,11 +119,25 @@ public record RingRenderProfile(
                 viewDistanceBlocks, effective, half,
                 liveStart, liveEnd, proxyStart, proxyEnd, detailStart, detailEnd,
                 REVEAL_NEAR, REVEAL_FAR,
-                HAZE_NEAR, HAZE_FAR, HAZE_EXPONENT,
+                scaledHaze(HAZE_NEAR, geometry.atmosphereAtm()),
+                scaledHaze(HAZE_FAR, geometry.atmosphereAtm()),
+                HAZE_EXPONENT,
                 cloudStart, cloudEnd,
                 textureColumns, textureRows, circumferenceSegments, widthBands, vertices,
                 (double)geometry.circumferenceBlocks() / textureColumns,
                 (double)geometry.widthBlocks() / textureRows);
+    }
+
+    /**
+     * Beer-Lambert opacity of the reference haze layer at a designed surface
+     * pressure. Optical depth scales with column density, hence with pressure:
+     * one atmosphere reproduces the reference haze exactly, a thinner
+     * atmosphere clears the view, and vacuum removes the haze completely.
+     */
+    public static double scaledHaze(double referenceOpacity, double atmosphereAtm) {
+        if (atmosphereAtm == 1.0) return referenceOpacity;
+        if (atmosphereAtm <= 0.0) return 0.0;
+        return 1.0 - Math.pow(1.0 - referenceOpacity, atmosphereAtm);
     }
 
     public boolean wholeRingViewRequested() {
