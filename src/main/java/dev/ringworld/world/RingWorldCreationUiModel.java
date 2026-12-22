@@ -147,6 +147,14 @@ public final class RingWorldCreationUiModel {
     public static Validation validate(String circumferenceText, String widthText,
                                       String wallHeightText, RingWallStyle wallStyle,
                                       RingWorldGenerationSettings generationSettings) {
+        return validate(circumferenceText, widthText, wallHeightText, wallStyle,
+                generationSettings, formatAtmosphere(RingGeometry.STANDARD_ATMOSPHERE_ATM));
+    }
+
+    public static Validation validate(String circumferenceText, String widthText,
+                                      String wallHeightText, RingWallStyle wallStyle,
+                                      RingWorldGenerationSettings generationSettings,
+                                      String atmosphereText) {
         if (wallStyle == null) throw new IllegalArgumentException("wall style is required");
         if (generationSettings == null) {
             throw new IllegalArgumentException("generation settings are required");
@@ -155,6 +163,7 @@ public final class RingWorldCreationUiModel {
         Integer circumference = parseWholeBlocks("Circumference", circumferenceText, errors);
         Integer width = parseWholeBlocks("Width", widthText, errors);
         Integer wallHeight = parseWholeBlocks("Wall height", wallHeightText, errors);
+        Double atmosphere = parseAtmosphere(atmosphereText, errors);
 
         if (circumference != null) validateCircumference(circumference, errors);
         if (width != null) validateWidth(width, errors);
@@ -165,10 +174,78 @@ public final class RingWorldCreationUiModel {
         if (!errors.isEmpty()) return new Validation(null, errors);
 
         RingDimensionReport report = RingDimensionReport.forVanillaOverworld(
-                new RingGeometry(width, circumference), wallHeight,
+                new RingGeometry(width, circumference, false, atmosphere), wallHeight,
                 wallStyle.thicknessBlocks(),
                 RingTerrainAtlas.SAMPLE_STEP_BLOCKS);
         return new Validation(report, List.of());
+    }
+
+    /**
+     * Parses the single atmosphere parameter: the designed surface pressure in
+     * standard atmospheres. Zero is vacuum; one is the reference Overworld air.
+     */
+    public static double atmosphereValue(String text) {
+        if (text == null || text.isBlank()) {
+            throw new IllegalArgumentException(
+                    "Atmosphere is required. Enter a pressure in atm (0 = vacuum).");
+        }
+        double value;
+        try {
+            value = Double.parseDouble(text.trim());
+        } catch (NumberFormatException exception) {
+            throw new IllegalArgumentException("Atmosphere must be a number in atm.");
+        }
+        if (!Double.isFinite(value) || value < 0.0
+                || value > RingGeometry.MAX_ATMOSPHERE_ATM) {
+            throw new IllegalArgumentException(String.format(Locale.ROOT,
+                    "Atmosphere must be between 0 and %.0f atm.", RingGeometry.MAX_ATMOSPHERE_ATM));
+        }
+        return value;
+    }
+
+    private static Double parseAtmosphere(String text, List<String> errors) {
+        try {
+            return atmosphereValue(text);
+        } catch (IllegalArgumentException exception) {
+            errors.add(exception.getMessage());
+            return null;
+        }
+    }
+
+    /** Compact editable text for a surface pressure: 1.0, 0.35, 0.0. */
+    public static String formatAtmosphere(double atmosphereAtm) {
+        String text = String.format(Locale.ROOT, "%.2f", atmosphereAtm);
+        while (text.endsWith("0") && !text.endsWith(".0")) {
+            text = text.substring(0, text.length() - 1);
+        }
+        return text;
+    }
+
+    /**
+     * One-line physics readout for the designed atmosphere, derived from the
+     * ring's own spin: scale height, the share of the air column the rim walls
+     * can hold, and the pressure still left at the spin axis.
+     */
+    public static String atmosphereSummary(RingGeometry geometry, int wallHeightBlocks) {
+        if (geometry == null) throw new IllegalArgumentException("geometry is required");
+        if (!geometry.hasAtmosphere()) {
+            return "Air: vacuum. No haze, no scattering.";
+        }
+        // Rim walls count from the world floor, so only the part above the
+        // reference surface actually stands in the air column.
+        int rimAboveSurface = wallHeightBlocks + RingDimensionReport.VANILLA_OVERWORLD_BOTTOM_Y
+                - (int)RingGeometry.SURFACE_Y;
+        double rimShare = rimAboveSurface <= 0 ? 0.0
+                : geometry.atmosphereFractionBelow(rimAboveSurface) * 100.0;
+        String summary = String.format(Locale.ROOT,
+                "Air %s atm: H %,.0f blocks; rim top holds %.1f%% of the column",
+                formatAtmosphere(geometry.atmosphereAtm()), geometry.atmosphereScaleHeight(),
+                rimShare);
+        double axis = geometry.atmosphereAxisPressureRatio();
+        if (axis >= 0.02) {
+            summary += String.format(Locale.ROOT, "; axis %.0f%% of surface", axis * 100.0);
+        }
+        return summary;
     }
 
     public static String monumentChoice(boolean requested) {
@@ -221,11 +298,12 @@ public final class RingWorldCreationUiModel {
         if (wallStyle == null) throw new IllegalArgumentException("wall style is required");
         if (skyProfile == null) throw new IllegalArgumentException("sky profile is required");
         return String.format(Locale.ROOT,
-                "New world: %,d × %,d; %s rims, %d thick; %s sky, %s sun; "
+                "New world: %,d × %,d; %s rims, %d thick; %s sky, %s sun, air %s atm; "
                         + "%s, river %s, more structures %s, Nether torus %s; %s. Layout locks on first load.",
                 report.geometry().circumferenceBlocks(), report.geometry().widthBlocks(),
                 RingWallStyle.Preset.find(wallStyle).map(RingWallStyle.Preset::label).orElse("Custom"), wallStyle.thicknessBlocks(),
                 skyProfile.backdrop().label(), skyProfile.lightSource().label(),
+                formatAtmosphere(report.geometry().atmosphereAtm()),
                 generationSettings.layout().label(),
                 generationSettings.continuousRiver() ? "on" : "off",
                 generationSettings.moreStructures() ? "on" : "off",

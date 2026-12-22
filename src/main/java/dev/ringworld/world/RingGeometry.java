@@ -8,14 +8,47 @@ import net.minecraft.world.phys.Vec3;
  * integrations. Canonical X is the periodic circumference; canonical Z is
  * the finite width in the Overworld and a second period in the marked Nether. Canonical Y points towards the ring centre (local up).
  */
-public record RingGeometry(int widthBlocks, int circumferenceBlocks, boolean toroidal) {
+public record RingGeometry(int widthBlocks, int circumferenceBlocks, boolean toroidal,
+                           double atmosphereAtm) {
+    /**
+     * Fixed surface gravity the ring's spin is built around, in blocks/s^2.
+     * Every other dynamical quantity is derived from the chosen circumference
+     * and this constant.
+     */
+    public static final double SURFACE_GRAVITY = 32.0;
+    /** Sea-level pressure of the reference Overworld atmosphere, in atm. */
+    public static final double STANDARD_ATMOSPHERE_ATM = 1.0;
+    /** Upper admission limit for a designed atmosphere, in atm. */
+    public static final double MAX_ATMOSPHERE_ATM = 8.0;
+    /**
+     * Reference air temperature of the one-parameter atmosphere model, in
+     * kelvin. Atmosphere pressure is the single free parameter; the scale
+     * height it produces follows from this temperature, dry air's molar mass,
+     * and the ring's own surface gravity.
+     */
+    public static final double ATMOSPHERE_TEMPERATURE_KELVIN = 288.15;
+    /** Molar mass of dry air, in kg/mol. */
+    public static final double AIR_MOLAR_MASS_KG_PER_MOL = 0.02897;
+    /** Universal gas constant, in J/(mol*K). */
+    public static final double IDEAL_GAS_CONSTANT = 8.314_462_618;
+
     public RingGeometry(int widthBlocks, int circumferenceBlocks) {
-        this(widthBlocks, circumferenceBlocks, false);
+        this(widthBlocks, circumferenceBlocks, false, STANDARD_ATMOSPHERE_ATM);
+    }
+
+    public RingGeometry(int widthBlocks, int circumferenceBlocks, boolean toroidal) {
+        this(widthBlocks, circumferenceBlocks, toroidal, STANDARD_ATMOSPHERE_ATM);
     }
 
     public RingGeometry netherTorus() {
         if (toroidal) throw new IllegalStateException("Expected Overworld geometry");
-        return new RingGeometry(Math.multiplyExact(widthBlocks, 8), circumferenceBlocks, true);
+        return new RingGeometry(Math.multiplyExact(widthBlocks, 8), circumferenceBlocks, true,
+                atmosphereAtm);
+    }
+
+    /** Same ring with a different designed surface pressure; the layout is unchanged. */
+    public RingGeometry withAtmosphereAtm(double value) {
+        return new RingGeometry(widthBlocks, circumferenceBlocks, toroidal, value);
     }
 
     public int wrapBlockZ(int z) { return toroidal ? Math.floorMod(z, widthBlocks) : z; }
@@ -39,6 +72,12 @@ public record RingGeometry(int widthBlocks, int circumferenceBlocks, boolean tor
         if (circumferenceBlocks < RingWorldSettings.MIN_CIRCUMFERENCE || circumferenceBlocks % 16 != 0) {
             throw new IllegalArgumentException("circumference must be a safe 16-block multiple");
         }
+        if (!Double.isFinite(atmosphereAtm) || atmosphereAtm < 0.0
+                || atmosphereAtm > MAX_ATMOSPHERE_ATM) {
+            throw new IllegalArgumentException(
+                    "atmosphere pressure must be between 0 and " + MAX_ATMOSPHERE_ATM + " atm");
+        }
+        if (atmosphereAtm == 0.0) atmosphereAtm = 0.0;
     }
 
     public double radius() {
@@ -79,13 +118,99 @@ public record RingGeometry(int widthBlocks, int circumferenceBlocks, boolean tor
     }
 
     /** Velocity spinward at the edge of the ring */
-    public double edgeVelocity() { return Math.sqrt(radius() * 32); } // 32 is the gravitational acceleration in blocks/sec^2
+    public double edgeVelocity() { return Math.sqrt(radius() * SURFACE_GRAVITY); } // g in blocks/sec^2
 
     /** Angular velocity of the ring  */
     public double angularVelocity() { return edgeVelocity() / radius(); }
 
+    /** Squared angular velocity; equals g/R because the spin is chosen for one surface g. */
+    public double angularVelocitySquared() { return SURFACE_GRAVITY / radius(); }
+
     /** Rotational period of the ring. Day length if the sun is outside. */
     public double period() { return 2.0 * Math.PI / angularVelocity(); }
+
+    // ------------------------------------------------------------------
+    // Atmosphere model (one parameter: surface pressure).
+    //
+    // The ring holds its air against the inner surface with centrifugal
+    // force, so "down" is outward and the effective gravity weakens with
+    // altitude: g(r) = omega^2 * r for r = R - h. Treating the air as an
+    // isothermal ideal gas at ATMOSPHERE_TEMPERATURE_KELVIN gives
+    //
+    //   d ln p / dh = M * omega^2 * (R - h) / (R_gas * T)
+    //   p(h) / p0   = exp( -(M * omega^2 / (R_gas T)) * (R*h - h^2/2) )
+    //
+    // which reduces to the familiar exp(-h/H) with the scale height
+    // H = R_gas*T/(M*g) while h << R, and stays exact when h approaches the
+    // radius (which happens quickly: at the default circumference H is
+    // almost R). The atmosphere is specified by its surface pressure alone;
+    // column fractions, the reachable top, and the rim's share of the
+    // column are all derived below.
+    // ------------------------------------------------------------------
+
+    /** True when the designed surface pressure admits any air at all. */
+    public boolean hasAtmosphere() { return atmosphereAtm > 0.0; }
+
+    /** Isothermal scale height at the reference surface, in blocks: R_gas*T/(M*g). */
+    public double atmosphereScaleHeight() {
+        return IDEAL_GAS_CONSTANT * ATMOSPHERE_TEMPERATURE_KELVIN
+                / (AIR_MOLAR_MASS_KG_PER_MOL * SURFACE_GRAVITY);
+    }
+
+    /**
+     * Pressure as a fraction of the surface pressure at an altitude above the
+     * reference surface, from the exact rotating-frame hydrostatic solution.
+     * Altitudes outside the interior clamp to the surface or to the spin axis.
+     */
+    public double atmospherePressureRatioAt(double altitudeBlocks) {
+        double altitude = Math.max(0.0, Math.min(altitudeBlocks, radius()));
+        double column = altitude * (radius() - altitude * 0.5);
+        double exponent = AIR_MOLAR_MASS_KG_PER_MOL * angularVelocitySquared() * column
+                / (IDEAL_GAS_CONSTANT * ATMOSPHERE_TEMPERATURE_KELVIN);
+        return StrictMath.exp(-exponent);
+    }
+
+    /** Absolute pressure at an altitude above the reference surface, in atm. */
+    public double atmospherePressureAt(double altitudeBlocks) {
+        return atmosphereAtm * atmospherePressureRatioAt(altitudeBlocks);
+    }
+
+    /**
+     * Fraction of the whole atmospheric column that lies above an altitude.
+     * Hydrostatic equilibrium makes this equal to the local pressure ratio, so
+     * a rim whose top sits at that altitude can only retain the remainder.
+     */
+    public double atmosphereFractionAbove(double altitudeBlocks) {
+        return atmospherePressureRatioAt(altitudeBlocks);
+    }
+
+    /** Fraction of the atmospheric column held below an altitude such as a rim top. */
+    public double atmosphereFractionBelow(double altitudeBlocks) {
+        return 1.0 - atmospherePressureRatioAt(altitudeBlocks);
+    }
+
+    /** Lowest pressure ratio the interior can reach, at the spin axis. */
+    public double atmosphereAxisPressureRatio() {
+        return atmospherePressureRatioAt(radius());
+    }
+
+    /**
+     * Altitude at which the pressure has dropped to {@code fractionOfSurface}
+     * of the surface pressure, or {@link #radius()} when the atmosphere still
+     * exceeds that fraction at the spin axis (it fills the interior).
+     */
+    public double atmosphereTopAltitude(double fractionOfSurface) {
+        if (!(fractionOfSurface > 0.0) || fractionOfSurface > 1.0) {
+            throw new IllegalArgumentException("pressure fraction must be in (0, 1]");
+        }
+        if (fractionOfSurface == 1.0) return 0.0;
+        double eFolds = -StrictMath.log(fractionOfSurface);
+        double radius = radius();
+        double discriminant = radius * radius
+                - 2.0 * radius * atmosphereScaleHeight() * eFolds;
+        if (discriminant <= 0.0) return radius;
+        return radius - Math.sqrt(discriminant);
+    }
 
     /**
      * Conservative distance from an observer to the opposite reference

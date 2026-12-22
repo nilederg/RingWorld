@@ -15,7 +15,7 @@ All identifiers use the `ringworld` namespace.
 
 | Direction | Identifier | Fields | Purpose |
 | --- | --- | --- | --- |
-| S2C | `ringworld:settings_v3` | width, circumference, seed, wallHeight, surfaceReferenceY, terrainNoiseMapping, formatVersion, layoutFingerprint | Install the complete immutable world layout and worldgen identity |
+| S2C | `ringworld:settings_v9` | width, circumference, seed, wallHeight, atmosphereAtm, surfaceReferenceY, terrainNoiseMapping, wall style, sky profile, generation settings, formatVersion, layoutFingerprint, torus | Install the complete immutable world layout, its designed atmosphere, and worldgen identity |
 | C2S | `ringworld:settings_ack_v3` | formatVersion, independently recomputed layoutFingerprint | Prove the client installed and verified the same layout |
 | S2C | `ringworld:terrain_atlas_metadata_v2` | worldHash, sampleStep, columns, rows, tileSize, presentCells, complete, revision | Describe server atlas/cache identity and durable surface generation |
 | C2S | `ringworld:terrain_atlas_request_v2` | worldHash, revision, cacheComplete | Request a full snapshot or subscribe an exact complete cache |
@@ -31,7 +31,10 @@ common initialization.
 
 The layout fingerprint covers the seed, width, circumference, saved wall
 height, surface reference, terrain-noise mapping, settings format, rim thickness, and rim style
-version. The client recomputes it from the decoded fields instead of merely
+version. The designed atmosphere (`atmosphereAtm`, settings format 6) is carried on the wire so
+every client renders the same haze, but it is deliberately outside the fingerprint: it never
+changes canonical terrain, chunk storage, or the terrain-atlas world hash, so adding it must not
+invalidate existing atlas caches or the published qualification identities. The client recomputes it from the decoded fields instead of merely
 echoing the server-provided value. The same layout fields feed worldgen, shader
 globals, terrain-atlas identity, and cache invalidation. The common
 `RingSettingsHandshake` helper owns payload construction, independent

@@ -186,4 +186,34 @@ class RingWorldSettingsStorageTest {
                 256, 16_384, 42L, 160, 64,
                 RingTerrainNoiseMapping.LEGACY_AXIAL, 3).terrainNoiseMapping());
     }
+
+    @Test
+    void formatSixPersistsDesignedAtmosphereWhileOlderFormatsRequireTheStandard() {
+        RingWorldSettings designed = new RingWorldSettings(256, 16_384, 42L, 160, 64,
+                RingTerrainNoiseMapping.CURRENT, RingWallStyle.DEFAULT,
+                RingWorldGenerationSettings.DEFAULT, 0.35, RingWorldSettings.FORMAT_VERSION);
+        var encoded = RingWorldSettings.codecForTests()
+                .encodeStart(JsonOps.INSTANCE, designed).getOrThrow();
+        RingWorldSettings reopened = RingWorldSettings.codecForTests()
+                .parse(JsonOps.INSTANCE, encoded).getOrThrow();
+
+        assertEquals(0.35, designed.atmosphereAtm());
+        assertEquals(0.35, reopened.atmosphereAtm());
+        assertEquals(0.35, reopened.geometry().atmosphereAtm());
+        assertEquals(0.35, RingWorldSettings.upgradeToCurrentFormat(reopened).atmosphereAtm());
+        assertEquals(designed.layoutFingerprint(), reopened.layoutFingerprint(),
+                "the atmosphere is a visual/physics parameter, not part of the terrain identity");
+
+        RingWorldSettings formatFive = new RingWorldSettings(256, 16_384, 42L, 160, 5);
+        assertEquals(RingGeometry.STANDARD_ATMOSPHERE_ATM, formatFive.atmosphereAtm());
+        RingWorldSettings upgraded = RingWorldSettings.upgradeToCurrentFormat(formatFive);
+        assertEquals(RingWorldSettings.FORMAT_VERSION, upgraded.formatVersion());
+        assertEquals(RingGeometry.STANDARD_ATMOSPHERE_ATM, upgraded.atmosphereAtm());
+        assertThrows(IllegalArgumentException.class, () -> new RingWorldSettings(
+                256, 16_384, 42L, 160, 64, RingTerrainNoiseMapping.CURRENT, RingWallStyle.DEFAULT,
+                RingWorldGenerationSettings.DEFAULT, 0.5, 5));
+        assertThrows(IllegalArgumentException.class, () -> new RingWorldSettings(
+                256, 16_384, 42L, 160, 64, RingTerrainNoiseMapping.CURRENT, RingWallStyle.DEFAULT,
+                RingWorldGenerationSettings.DEFAULT, -1.0, RingWorldSettings.FORMAT_VERSION));
+    }
 }

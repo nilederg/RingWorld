@@ -178,7 +178,7 @@ public final class RingWorldClient implements ClientModInitializer {
                     }
                     clearRingSession();
                     ClientRingState.set(
-                            new RingGeometry(payload.width(), payload.circumference()),
+                            new RingGeometry(payload.width(), payload.circumference(), false, payload.atmosphereAtm()),
                             payload.wallHeight(), payload.surfaceReferenceY(),
                             payload.terrainNoiseMapping(), payload.wallStyle(), payload.skyProfile(),
                             payload.generationSettings(), payload.seed(),

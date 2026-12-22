@@ -223,4 +223,56 @@ class RingWorldCreationUiModelTest {
                 new RingGeometry(160, 2_048), true));
     }
 
+    @Test
+    void atmosphereParameterIsParsedFormattedAndSummarised() {
+        assertEquals(0.35, RingWorldCreationUiModel.atmosphereValue(" 0.35 "));
+        assertEquals("1.0", RingWorldCreationUiModel.formatAtmosphere(1.0));
+        assertEquals("0.35", RingWorldCreationUiModel.formatAtmosphere(0.35));
+        assertEquals("0.0", RingWorldCreationUiModel.formatAtmosphere(0.0));
+        assertEquals("2.5", RingWorldCreationUiModel.formatAtmosphere(2.5));
+        assertThrows(IllegalArgumentException.class,
+                () -> RingWorldCreationUiModel.atmosphereValue("dense"));
+        assertThrows(IllegalArgumentException.class,
+                () -> RingWorldCreationUiModel.atmosphereValue("8.5"));
+        assertThrows(IllegalArgumentException.class,
+                () -> RingWorldCreationUiModel.atmosphereValue(""));
+
+        RingWorldCreationUiModel.Validation standard = RingWorldCreationUiModel.validate(
+                "16384", "256", "160", RingWallStyle.DEFAULT, RingWorldGenerationSettings.DEFAULT, "1.0");
+        RingWorldCreationUiModel.Validation vacuum = RingWorldCreationUiModel.validate(
+                "16384", "256", "160", RingWallStyle.DEFAULT, RingWorldGenerationSettings.DEFAULT, "0");
+        RingWorldCreationUiModel.Validation dense = RingWorldCreationUiModel.validate(
+                "16384", "256", "160", RingWallStyle.DEFAULT, RingWorldGenerationSettings.DEFAULT, "3.0");
+
+        assertTrue(standard.canApply());
+        assertEquals(1.0, standard.report().geometry().atmosphereAtm());
+        assertEquals(0.0, vacuum.report().geometry().atmosphereAtm());
+        assertEquals(3.0, dense.report().geometry().atmosphereAtm());
+        assertEquals(standard.report().canonicalChunkCount(), dense.report().canonicalChunkCount(),
+                "the atmosphere must never change layout admission or cost");
+        assertEquals(standard.metricLines(), dense.metricLines());
+
+        assertEquals("Air 1.0 atm: H 2,584 blocks; rim top holds 1.2% of the column; axis 60% of surface",
+                RingWorldCreationUiModel.atmosphereSummary(standard.report().geometry(), 160));
+        assertEquals("Air: vacuum. No haze, no scattering.",
+                RingWorldCreationUiModel.atmosphereSummary(vacuum.report().geometry(), 160));
+
+        RingWorldCreationUiModel.Validation broken = RingWorldCreationUiModel.validate(
+                "16384", "256", "160", RingWallStyle.DEFAULT, RingWorldGenerationSettings.DEFAULT,
+                "dense");
+        assertFalse(broken.canApply());
+        assertTrue(broken.errors().stream().anyMatch(error -> error.startsWith("Atmosphere")));
+    }
+
+    @Test
+    void confirmationNamesTheDesignedAtmosphere() {
+        RingWorldCreationUiModel.Validation vacuum = RingWorldCreationUiModel.validate(
+                "16384", "256", "160", RingWallStyle.DEFAULT, RingWorldGenerationSettings.DEFAULT, "0");
+
+        assertTrue(RingWorldCreationUiModel.confirmationCopy(vacuum.report(), true)
+                .contains("air 0.0 atm"));
+        assertTrue(RingWorldCreationUiModel.confirmationCopy(
+                RingWorldCreationUiModel.validate("16384", "256", "160").report(), true)
+                .contains("air 1.0 atm"));
+    }
 }

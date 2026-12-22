@@ -260,7 +260,7 @@ public final class NeoForgeRingWorldClient {
         }
         RingWorldClientSession.clear();
         long fingerprint = RingSettingsHandshake.fingerprintFor(payload);
-        ClientRingState.set(new RingGeometry(payload.width(), payload.circumference()),
+        ClientRingState.set(new RingGeometry(payload.width(), payload.circumference(), false, payload.atmosphereAtm()),
                 payload.wallHeight(), payload.surfaceReferenceY(),
                 payload.terrainNoiseMapping(), payload.wallStyle(), payload.skyProfile(),
                 payload.generationSettings(), payload.seed(), payload.formatVersion(), fingerprint);

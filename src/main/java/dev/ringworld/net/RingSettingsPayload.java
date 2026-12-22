@@ -1,6 +1,7 @@
 package dev.ringworld.net;
 
 import dev.ringworld.RingWorldMod;
+import dev.ringworld.world.RingGeometry;
 import dev.ringworld.world.RingSkyProfile;
 import dev.ringworld.world.RingWallStyle;
 import dev.ringworld.world.RingWorldSettings;
@@ -17,8 +18,20 @@ public record RingSettingsPayload(int width, int circumference, long seed, int w
                                   int surfaceReferenceY, int terrainNoiseMapping,
                                   RingWallStyle wallStyle, RingSkyProfile skyProfile,
                                   RingWorldGenerationSettings generationSettings,
-                                  int formatVersion, long fingerprint, boolean torus)
+                                  int formatVersion, long fingerprint, boolean torus,
+                                  double atmosphereAtm)
         implements CustomPacketPayload {
+    /** Pre-atmosphere wire layout; assumes the standard surface pressure. */
+    public RingSettingsPayload(int width, int circumference, long seed, int wallHeight,
+                               int surfaceReferenceY, int terrainNoiseMapping,
+                               RingWallStyle wallStyle, RingSkyProfile skyProfile,
+                               RingWorldGenerationSettings generationSettings,
+                               int formatVersion, long fingerprint, boolean torus) {
+        this(width, circumference, seed, wallHeight, surfaceReferenceY, terrainNoiseMapping,
+                wallStyle, skyProfile, generationSettings, formatVersion, fingerprint, torus,
+                RingGeometry.STANDARD_ATMOSPHERE_ATM);
+    }
+
     /** Source-compatible constructor for tests and pre-format-5 default layouts. */
     public RingSettingsPayload(int width, int circumference, long seed, int wallHeight,
                                int surfaceReferenceY, int terrainNoiseMapping,
@@ -32,7 +45,8 @@ public record RingSettingsPayload(int width, int circumference, long seed, int w
     public RingSettingsPayload withNether(net.minecraft.server.level.ServerLevel world) {
         return new RingSettingsPayload(width, circumference, seed, wallHeight, surfaceReferenceY,
                 terrainNoiseMapping, wallStyle, skyProfile, generationSettings, formatVersion,
-                fingerprint, dev.ringworld.server.RingNether.geometry(world.getServer()) != null);
+                fingerprint, dev.ringworld.server.RingNether.geometry(world.getServer()) != null,
+                atmosphereAtm);
     }
 
     public RingSettingsPayload(int width, int circumference, long seed, int wallHeight,
@@ -51,7 +65,7 @@ public record RingSettingsPayload(int width, int circumference, long seed, int w
      * layout are unchanged.
      */
     public static final Type<RingSettingsPayload> ID =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(RingWorldMod.MOD_ID, "settings_v8"));
+            new Type<>(ResourceLocation.fromNamespaceAndPath(RingWorldMod.MOD_ID, "settings_v9"));
     public static final StreamCodec<RegistryFriendlyByteBuf, RingSettingsPayload> CODEC =
             StreamCodec.of(RingSettingsPayload::encode, RingSettingsPayload::decode);
 
@@ -60,6 +74,7 @@ public record RingSettingsPayload(int width, int circumference, long seed, int w
         buffer.writeVarInt(payload.circumference());
         buffer.writeLong(payload.seed());
         buffer.writeVarInt(payload.wallHeight());
+        buffer.writeDouble(payload.atmosphereAtm());
         buffer.writeVarInt(payload.surfaceReferenceY());
         buffer.writeVarInt(payload.terrainNoiseMapping());
         RingWallStyle wallStyle = payload.wallStyle();
@@ -88,6 +103,7 @@ public record RingSettingsPayload(int width, int circumference, long seed, int w
         int circumference = buffer.readVarInt();
         long seed = buffer.readLong();
         int wallHeight = buffer.readVarInt();
+        double atmosphereAtm = buffer.readDouble();
         int surfaceReferenceY = buffer.readVarInt();
         int terrainNoiseMapping = buffer.readVarInt();
         RingWallStyle wallStyle = new RingWallStyle(
@@ -103,7 +119,8 @@ public record RingSettingsPayload(int width, int circumference, long seed, int w
                 new RingWorldGenerationSettings(RingAtlasFidelity.fromId(buffer.readVarInt()),
                         RingWorldLayout.fromId(buffer.readVarInt()), buffer.readBoolean(),
                         buffer.readBoolean(), buffer.readVarInt()),
-                buffer.readVarInt(), buffer.readLong(), buffer.isReadable() && buffer.readBoolean());
+                buffer.readVarInt(), buffer.readLong(), buffer.isReadable() && buffer.readBoolean(),
+                atmosphereAtm);
     }
 
     public RingSettingsPayload {
@@ -112,7 +129,7 @@ public record RingSettingsPayload(int width, int circumference, long seed, int w
         // Reuse the persisted settings contract so malformed wire geometry,
         // mapping, style, or format values fail before client state can see them.
         new RingWorldSettings(width, circumference, seed, wallHeight, surfaceReferenceY,
-                terrainNoiseMapping, wallStyle, generationSettings, formatVersion);
+                terrainNoiseMapping, wallStyle, generationSettings, atmosphereAtm, formatVersion);
     }
 
     @Override

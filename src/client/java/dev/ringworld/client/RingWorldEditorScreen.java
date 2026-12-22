@@ -36,6 +36,7 @@ public final class RingWorldEditorScreen extends Screen {
     private String circumference;
     private String widthBlocks;
     private String wallHeight;
+    private String atmosphere;
     private String thickness;
     private String decay;
     private String seed;
@@ -53,6 +54,7 @@ public final class RingWorldEditorScreen extends Screen {
     private EditBox circumferenceField;
     private EditBox widthField;
     private EditBox wallHeightField;
+    private EditBox atmosphereField;
     private EditBox thicknessField;
     private EditBox decayField;
     private Button monumentButton;
@@ -73,6 +75,7 @@ public final class RingWorldEditorScreen extends Screen {
         circumference = Integer.toString(config.circumferenceBlocks());
         widthBlocks = Integer.toString(config.widthBlocks());
         wallHeight = Integer.toString(config.wallHeightBlocks());
+        atmosphere = RingWorldCreationUiModel.formatAtmosphere(config.atmosphereAtm());
         thickness = Integer.toString(config.wallStyle().thicknessBlocks());
         decay = Integer.toString(config.wallStyle().decayPercent());
         palette = config.wallStyle().palette();
@@ -90,6 +93,7 @@ public final class RingWorldEditorScreen extends Screen {
         // Draft strings are updated by responders. Rebuilding after resize never
         // reads stale widgets or changes the seed while rebuilding controls.
         circumferenceField = widthField = wallHeightField = null;
+        atmosphereField = null;
         thicknessField = decayField = null;
         monumentButton = null;
         torusButton = null;
@@ -133,7 +137,7 @@ public final class RingWorldEditorScreen extends Screen {
     }
 
     private void ringWidgets(Bounds b) {
-        int gap = 4, each = (b.innerWidth() - gap * 2) / 3;
+        int gap = 4, each = (b.innerWidth() - gap * 3) / 4;
         RingWorldCreationUiModel.Preset[] presets = {RingWorldCreationUiModel.SMALL,
                 RingWorldCreationUiModel.MEDIUM, RingWorldCreationUiModel.LARGE};
         for (int i = 0; i < presets.length; i++) {
@@ -154,6 +158,8 @@ public final class RingWorldEditorScreen extends Screen {
                 value -> widthBlocks = value);
         wallHeightField = number(b.x() + (each + gap) * 2, fieldsY, each,
                 "Wall height", wallHeight, value -> wallHeight = value);
+        atmosphereField = number(b.x() + (each + gap) * 3, fieldsY, each,
+                "Atmosphere", atmosphere, value -> atmosphere = value);
         if (!b.compact()) {
             addRenderableWidget(Button.builder(Component.literal(
                             showDetails ? "Hide size details" : "Size details & estimates"),
@@ -344,7 +350,7 @@ public final class RingWorldEditorScreen extends Screen {
     }
     private RingWorldCreationUiModel.Validation validation() {
         return RingWorldCreationUiModel.validate(circumference, widthBlocks, wallHeight,
-                validWallStyle(), generation);
+                validWallStyle(), generation, atmosphere);
     }
     private boolean monumentAvailable() {
         RingWorldCreationUiModel.Validation v = validation();
@@ -354,6 +360,8 @@ public final class RingWorldEditorScreen extends Screen {
         return !circumference.equals(Integer.toString(original.circumferenceBlocks()))
                 || !widthBlocks.equals(Integer.toString(original.widthBlocks()))
                 || !wallHeight.equals(Integer.toString(original.wallHeightBlocks()))
+                || !atmosphere.equals(
+                        RingWorldCreationUiModel.formatAtmosphere(original.atmosphereAtm()))
                 || !validWallStyle().equals(original.wallStyle())
                 || !thickness.equals(Integer.toString(original.wallStyle().thicknessBlocks()))
                 || !decay.equals(Integer.toString(original.wallStyle().decayPercent()))
@@ -381,7 +389,7 @@ public final class RingWorldEditorScreen extends Screen {
             RingWorldConfig.saveBootstrapLayout(report.geometry().widthBlocks(),
                     report.geometry().circumferenceBlocks(), report.wallHeightBlocks(),
                     validWallStyle(), new RingSkyProfile(backdrop, sun, RingSkyProfile.FORMAT_VERSION),
-                    generation, monument, netherTorus);
+                    generation, monument, netherTorus, report.geometry().atmosphereAtm());
             if (previewSeedUsed) owner.ringworld$setPreviewSeedText(selectedSeed);
             else if (!selectedSeed.equals(owner.ringworld$seedText())) owner.ringworld$setSeedText(selectedSeed);
             owner.ringworld$refreshLayoutButton();
@@ -401,6 +409,8 @@ public final class RingWorldEditorScreen extends Screen {
 
     boolean ringworld$automationNetherTorus() { return netherTorus; }
     void ringworld$automationToggleTorus() { if (torusButton.active) torusButton.onPress(); }
+    boolean ringworld$automationAtmosphereIs(String value) { return atmosphere.equals(value); }
+    void ringworld$automationSetAtmosphere(String value) { atmosphereField.setValue(value); }
     void ringworld$automationTab(String name) { select(Page.valueOf(name)); }
     void ringworld$automationApply() { apply(); }
     boolean ringworld$automationDraftSeedIs(String value) { return seed.equals(value); }
@@ -471,10 +481,13 @@ public final class RingWorldEditorScreen extends Screen {
                     b.x(), b.top() + 96, MUTED);
         }
         int y = b.top() + (b.compact() ? 101 : 114);
-        int each = (b.innerWidth() - 8) / 3;
-        g.drawString(font, Component.literal("Circumference"), b.x(), y, LABEL);
-        g.drawString(font, Component.literal("Width"), b.x() + each + 4, y, LABEL);
-        g.drawString(font, Component.literal("Wall height"), b.x() + (each + 4) * 2, y, LABEL);
+        int each = (b.innerWidth() - 12) / 4;
+        String[] labels = b.compact()
+                ? new String[]{"Around", "Width", "Rim", "Air"}
+                : new String[]{"Circumference", "Width", "Wall height", "Atmosphere"};
+        for (int i = 0; i < labels.length; i++) {
+            g.drawString(font, Component.literal(labels[i]), b.x() + (each + 4) * i, y, LABEL);
+        }
         RingWorldCreationUiModel.Validation v = validation();
         String summary = !v.messages().isEmpty() ? v.messages().getFirst()
                 : !RingWorldCreationUiModel.monumentAvailable(v.report().geometry())
@@ -482,23 +495,37 @@ public final class RingWorldEditorScreen extends Screen {
                 : p == RingWorldCreationUiModel.LARGE ? "Large may take longer to generate."
                 : p == RingWorldCreationUiModel.MEDIUM ? "Medium is the recommended starting size."
                 : "Custom size. Review details before creating.";
+        StringBuilder ringMaths = new StringBuilder();
         try {
-            double circum = Integer.parseInt(circumference);
-            double gravity = 32.0;
+            double circum = Integer.parseInt(circumference.trim());
+            double gravity = RingGeometry.SURFACE_GRAVITY;
             double radius = circum / (2.0 * Math.PI);
             double velocity = Math.sqrt(gravity * radius);
-            summary = "Spinwise velocity: " + String.format("%1f", velocity) + ", Period: " + String.format("%.1f", circum / velocity) + " s\n" + summary;
+            ringMaths.append("Spinwise velocity: ").append(String.format("%1f", velocity))
+                    .append(", Period: ").append(String.format("%.1f", circum / velocity))
+                    .append(" s\n");
         } catch (NumberFormatException ignored) { }
+        if (v.report() != null) {
+            RingGeometry geometry = v.report().geometry();
+            ringMaths.append(RingWorldCreationUiModel.atmosphereSummary(
+                    geometry, v.report().wallHeightBlocks())).append('\n');
+        }
+        ringMaths.append(summary);
 
-        int summaryY = b.top() + (b.compact() ? 145 : 165);
-        drawLines(g, summary, b.x(), summaryY, b.innerWidth(),
-                v.messages().isEmpty() ? ACCENT : ERROR, 2);
+        int summaryY = b.top() + (b.compact() ? 143 : 162);
+        List<net.minecraft.util.FormattedCharSequence> summaryLines =
+                font.split(Component.literal(ringMaths.toString()), b.innerWidth());
+        int drawn = Math.min(b.compact() ? 3 : 4, summaryLines.size());
+        for (int i = 0; i < drawn; i++) {
+            g.drawString(font, summaryLines.get(i), b.x(), summaryY + 11 * i,
+                    v.messages().isEmpty() ? ACCENT : ERROR);
+        }
+        int detailsStart = summaryY + 11 * drawn + 3;
         if (showDetails && v.canApply()) {
             List<String> lines = RingWorldCreationUiModel.Validation.metricLines(v.report());
-            int start = b.top() + (b.compact() ? 169 : 190);
-            int cap = b.compact() ? 2 : Math.min(6, (b.bottom() - 74 - start) / 12);
+            int cap = b.compact() ? 2 : Math.min(6, (b.bottom() - 74 - detailsStart) / 12);
             for (int i = 0; i < Math.max(0, cap); i++)
-                g.drawString(font, Component.literal(lines.get(i)), b.x(), start + i * 12, MUTED);
+                g.drawString(font, Component.literal(lines.get(i)), b.x(), detailsStart + i * 12, MUTED);
         }
     }
 

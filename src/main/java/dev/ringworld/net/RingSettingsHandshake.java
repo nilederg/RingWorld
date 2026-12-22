@@ -20,7 +20,7 @@ public final class RingSettingsHandshake {
                 settings.terrainNoiseMapping(), settings.wallStyle(), skyProfile,
                 settings.generationSettings(),
                 settings.formatVersion(),
-                settings.layoutFingerprint());
+                settings.layoutFingerprint(), false, settings.atmosphereAtm());
     }
 
     /** Recomputes the identity from every settings field carried on the wire. */

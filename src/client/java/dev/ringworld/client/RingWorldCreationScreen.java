@@ -39,6 +39,8 @@ public final class RingWorldCreationScreen extends Screen {
     private boolean requestOceanMonument;
     private boolean netherTorus;
     private RingWallStyle wallStyle;
+    private String atmosphere = RingWorldCreationUiModel.formatAtmosphere(
+            dev.ringworld.world.RingGeometry.STANDARD_ATMOSPHERE_ATM);
     private RingSkyProfile.Backdrop skyBackdrop;
     private RingSkyProfile.LightSource sunStyle;
     private RingWorldGenerationSettings generationSettings;
@@ -70,7 +72,10 @@ public final class RingWorldCreationScreen extends Screen {
                 ? Integer.toString(config.widthBlocks()) : widthField.getValue();
         String draftWallHeight = wallHeightField == null
                 ? Integer.toString(config.wallHeightBlocks()) : wallHeightField.getValue();
-        if (circumferenceField == null) netherTorus = config.netherTorus();
+        if (circumferenceField == null) {
+            netherTorus = config.netherTorus();
+            atmosphere = RingWorldCreationUiModel.formatAtmosphere(config.atmosphereAtm());
+        }
         boolean draftMonument = circumferenceField == null
                 ? config.requestOceanMonument() : requestOceanMonument;
         RingWallStyle draftWallStyle = circumferenceField == null
@@ -201,6 +206,7 @@ public final class RingWorldCreationScreen extends Screen {
         sunStyle = saved.skyProfile().lightSource();
         generationSettings = saved.generationSettings();
         netherTorus = saved.netherTorus();
+        atmosphere = RingWorldCreationUiModel.formatAtmosphere(saved.atmosphereAtm());
         wallPresetButton.setMessage(wallPresetMessage());
         skyBackdropButton.setMessage(skyBackdropMessage());
         sunStyleButton.setMessage(sunStyleMessage());
@@ -272,7 +278,7 @@ public final class RingWorldCreationScreen extends Screen {
         if (applyButton == null || circumferenceField == null) return;
         RingWorldCreationUiModel.Validation validation = RingWorldCreationUiModel.validate(
                 circumferenceField.getValue(), widthField.getValue(), wallHeightField.getValue(),
-                wallStyle, generationSettings);
+                wallStyle, generationSettings, atmosphere);
         report = validation.report();
         validationMessages = validation.messages();
         applyButton.active = validation.canApply();
@@ -317,7 +323,8 @@ public final class RingWorldCreationScreen extends Screen {
                     confirmedReport.geometry().widthBlocks(),
                     confirmedReport.geometry().circumferenceBlocks(),
                     confirmedReport.wallHeightBlocks(), wallStyle, skyProfile(),
-                    generationSettings, requestOceanMonument, netherTorus);
+                    generationSettings, requestOceanMonument, netherTorus,
+                    confirmedReport.geometry().atmosphereAtm());
             if (parent instanceof LayoutButtonOwner owner) {
                 owner.ringworld$refreshLayoutButton();
             }

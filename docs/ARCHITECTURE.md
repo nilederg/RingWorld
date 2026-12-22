@@ -607,9 +607,23 @@ circumference
 seed
 wallHeight
 surfaceReferenceY
+atmosphereAtm (optional, format 6+; defaults to 1.0)
 format
 layoutFingerprint (derived, not serialized)
 ```
+
+`atmosphereAtm` is the single free parameter of the ring's atmosphere model
+(`RingGeometry`): the designed surface pressure in standard atmospheres, 0 for
+vacuum and 8 at most. The ring holds its air against the inner surface with
+centrifugal force, so the atmosphere is an isothermal hydrostatic column in the
+rotating frame, `d ln p/dh = M*omega^2*(R-h)/(R_gas*T)` with `T = 288.15 K` and
+dry-air molar mass, whose scale height `H = R_gas*T/(M*g)` follows from the
+ring's own fixed 32 block/s^2 surface gravity. Column fractions (what a rim top
+can retain) and the pressure left at the spin axis are derived from that one
+number; the Beer-Lambert haze opacity is derived the same way but its reference
+endpoints are currently zero, because the Atlas applies no aerial haze of its
+own while a custom atmosphere shader is pending. Settings before format 6
+require 1.0 atm.
 
 For a copied 1.21.11 RingWorld, the legacy file is:
 
