@@ -44,7 +44,7 @@ class RingProtocolCodecTest {
             assertEquals(payload.circumference(), fields.readVarInt());
             assertEquals(payload.seed(), fields.readLong());
             assertEquals(payload.wallHeight(), fields.readVarInt());
-            assertEquals(payload.atmosphereAtm(), fields.readDouble());
+            assertEquals(payload.atmosphereFalloff(), fields.readDouble());
             assertEquals(payload.surfaceReferenceY(), fields.readVarInt());
             assertEquals(payload.terrainNoiseMapping(), fields.readVarInt());
             assertEquals(wall.thicknessBlocks(), fields.readVarInt());
@@ -73,25 +73,25 @@ class RingProtocolCodecTest {
     }
 
     @Test
-    void settingsWireCarriesTheDesignedAtmosphere() {
+    void settingsWireCarriesTheDesignedAtmosphereFalloff() {
         RingWorldSettings designed = new RingWorldSettings(
                 640, 4_096, 7L, 192, (int) RingGeometry.SURFACE_Y,
                 RingTerrainNoiseMapping.CURRENT, RingWallStyle.LEGACY,
-                dev.ringworld.world.RingWorldGenerationSettings.DEFAULT, 0.35,
+                dev.ringworld.world.RingWorldGenerationSettings.DEFAULT, 0.0025,
                 RingWorldSettings.FORMAT_VERSION);
         RingSettingsPayload payload = RingSettingsHandshake.payloadFor(designed);
 
-        assertEquals(0.35, payload.atmosphereAtm(), 0.0);
+        assertEquals(0.0025, payload.atmosphereFalloff(), 0.0);
         assertTrue(RingSettingsHandshake.hasMatchingPayloadFingerprint(payload));
         RingSettingsPayload decoded = decode(RingSettingsPayload.CODEC,
                 encode(RingSettingsPayload.CODEC, payload));
-        assertEquals(0.35, decoded.atmosphereAtm(), 0.0);
+        assertEquals(0.0025, decoded.atmosphereFalloff(), 0.0);
         assertEquals(payload, decoded);
         assertThrows(IllegalArgumentException.class, () -> new RingSettingsPayload(
                 payload.width(), payload.circumference(), payload.seed(), payload.wallHeight(),
                 payload.surfaceReferenceY(), payload.terrainNoiseMapping(), payload.wallStyle(),
                 payload.skyProfile(), payload.generationSettings(), payload.formatVersion(),
-                payload.fingerprint(), payload.torus(), 9.0));
+                payload.fingerprint(), payload.torus(), 0.5));
     }
 
     @Test
@@ -108,7 +108,7 @@ class RingProtocolCodecTest {
             unknownPalette.writeVarInt(2_048);
             unknownPalette.writeLong(1L);
             unknownPalette.writeVarInt(160);
-            unknownPalette.writeDouble(dev.ringworld.world.RingGeometry.STANDARD_ATMOSPHERE_ATM);
+            unknownPalette.writeDouble(dev.ringworld.world.RingGeometry.DEFAULT_ATMOSPHERE_FALLOFF);
             unknownPalette.writeVarInt((int) RingGeometry.SURFACE_Y);
             unknownPalette.writeVarInt(RingTerrainNoiseMapping.CURRENT);
             unknownPalette.writeVarInt(5);

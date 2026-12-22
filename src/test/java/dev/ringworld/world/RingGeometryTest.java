@@ -303,116 +303,87 @@ class RingGeometryTest {
     }
 
     @Test
-    void atmosphereIsOneSurfacePressureParameterWithStandardDefault() {
+    void atmosphereIsAFalloffRateOverAFixedSurfacePressure() {
         RingGeometry ring = new RingGeometry(256, 16_384);
-        assertEquals(RingGeometry.STANDARD_ATMOSPHERE_ATM, ring.atmosphereAtm());
-        assertTrue(ring.hasAtmosphere());
-        assertEquals(RingGeometry.STANDARD_ATMOSPHERE_ATM, ring.atmospherePressureAt(0.0), 1.0e-12);
 
-        RingGeometry vacuum = ring.withAtmosphereAtm(0.0);
-        assertEquals(0.0, vacuum.atmosphereAtm());
-        assertFalse(vacuum.hasAtmosphere());
-        assertEquals(0.0, vacuum.atmospherePressureAt(0.0));
-        assertEquals(0.0, vacuum.atmospherePressureAt(500.0));
+        assertEquals(RingGeometry.DEFAULT_ATMOSPHERE_FALLOFF, ring.atmosphereFalloff());
+        assertEquals(RingGeometry.SURFACE_PRESSURE_ATM, ring.atmospherePressureAtY(64.0), 0.0);
+        assertEquals(RingGeometry.SURFACE_PRESSURE_ATM, ring.atmospherePressureAtY(0.0), 0.0);
+        assertEquals(RingGeometry.SURFACE_PRESSURE_ATM, ring.atmospherePressureAtY(-64.0), 0.0);
+        assertEquals(1_000.0, ring.atmosphereScaleHeight(), 1.0e-9);
 
-        // The parameter never disturbs the layout, and derived physics follows it linearly.
-        RingGeometry thick = ring.withAtmosphereAtm(3.0);
-        assertEquals(ring.widthBlocks(), thick.widthBlocks());
-        assertEquals(ring.circumferenceBlocks(), thick.circumferenceBlocks());
-        assertEquals(ring.toroidal(), thick.toroidal());
-        assertEquals(3.0 * ring.atmospherePressureAt(160.0), thick.atmospherePressureAt(160.0), 1.0e-12);
-        assertEquals(ring.atmospherePressureRatioAt(160.0), thick.atmospherePressureRatioAt(160.0), 0.0);
+        // One e-fold per 1,000 blocks: doubling the altitude squares the ratio.
+        RingGeometry gentle = ring.withAtmosphereFalloff(0.0005);
+        assertEquals(ring.widthBlocks(), gentle.widthBlocks());
+        assertEquals(ring.circumferenceBlocks(), gentle.circumferenceBlocks());
+        assertEquals(ring.toroidal(), gentle.toroidal());
+        assertEquals(Math.exp(-0.0005 * 150.0), gentle.atmospherePressureAtY(214.0), 1.0e-12);
+        assertEquals(Math.pow(gentle.atmospherePressureAtY(214.0), 2.0),
+                ring.atmospherePressureAtY(214.0), 1.0e-12);
 
-        assertThrows(IllegalArgumentException.class, () -> ring.withAtmosphereAtm(-0.01));
-        assertThrows(IllegalArgumentException.class, () -> ring.withAtmosphereAtm(8.01));
-        assertThrows(IllegalArgumentException.class, () -> ring.withAtmosphereAtm(Double.NaN));
-        assertThrows(IllegalArgumentException.class, () -> ring.withAtmosphereAtm(Double.POSITIVE_INFINITY));
+        // A zero falloff rate is uniform air, not vacuum.
+        RingGeometry uniform = ring.withAtmosphereFalloff(0.0);
+        assertEquals(Double.POSITIVE_INFINITY, uniform.atmosphereScaleHeight());
+        for (double y : new double[] {64.0, 320.0, 1_000.0, uniform.physicalCenterY()}) {
+            assertEquals(RingGeometry.SURFACE_PRESSURE_ATM, uniform.atmospherePressureAtY(y), 0.0);
+        }
+        assertEquals(RingGeometry.SURFACE_PRESSURE_ATM, uniform.atmospherePressureAtAxis(), 0.0);
+
+        assertThrows(IllegalArgumentException.class, () -> ring.withAtmosphereFalloff(-0.0001));
+        assertThrows(IllegalArgumentException.class, () -> ring.withAtmosphereFalloff(0.0501));
+        assertThrows(IllegalArgumentException.class, () -> ring.withAtmosphereFalloff(Double.NaN));
+        assertThrows(IllegalArgumentException.class,
+                () -> ring.withAtmosphereFalloff(Double.POSITIVE_INFINITY));
     }
 
     @Test
-    void atmosphereParameterSurvivesTheNetherTorusEmbedding() {
-        RingGeometry overworld = new RingGeometry(256, 16_384, false, 0.4);
+    void atmosphereFalloffSurvivesTheNetherTorusEmbedding() {
+        RingGeometry overworld = new RingGeometry(256, 16_384, false, 0.004);
         RingGeometry torus = overworld.netherTorus();
 
         assertTrue(torus.toroidal());
-        assertEquals(0.4, torus.atmosphereAtm());
+        assertEquals(0.004, torus.atmosphereFalloff());
         assertEquals(Math.multiplyExact(256, 8), torus.widthBlocks());
         assertEquals(overworld.circumferenceBlocks(), torus.circumferenceBlocks());
     }
 
     @Test
-    void scaleHeightFollowsGasConstantTemperatureMolarMassAndRingGravity() {
+    void pressureFallsExponentiallyUpToTheSpinAxis() {
         RingGeometry ring = new RingGeometry(256, 16_384);
-        double expected = 8.314_462_618 * 288.15 / (0.02897 * 32.0);
-        assertEquals(expected, ring.atmosphereScaleHeight(), 1.0e-9);
-        assertEquals(RingGeometry.SURFACE_GRAVITY, ring.angularVelocitySquared() * ring.radius(), 1.0e-9);
-        // Gravity is fixed, so the scale height is a property of the model, not the layout.
-        assertEquals(ring.atmosphereScaleHeight(),
-                new RingGeometry(128, 2_048, false, 4.0).atmosphereScaleHeight(), 0.0);
-    }
 
-    @Test
-    void hydrostaticProfileMatchesAnIndependentRotatingFrameIntegration() {
-        RingGeometry ring = new RingGeometry(256, 16_384);
-        double radius = ring.radius();
-        double omegaSquared = RingGeometry.SURFACE_GRAVITY / radius;
-        double molarOverRT = RingGeometry.AIR_MOLAR_MASS_KG_PER_MOL
-                / (RingGeometry.IDEAL_GAS_CONSTANT * RingGeometry.ATMOSPHERE_TEMPERATURE_KELVIN);
+        assertEquals(Math.exp(-0.001 * 256.0), ring.atmospherePressureAtY(320.0), 1.0e-12);
+        assertEquals(Math.exp(-0.001 * ring.radius()), ring.atmospherePressureAtAxis(), 1.0e-12);
+        // The axis is the far end of the profile: Y = radius + SURFACE_Y.
+        assertEquals(ring.atmospherePressureAtAxis(),
+                ring.atmospherePressureAtY(ring.physicalCenterY()), 1.0e-12);
+        assertEquals(ring.atmospherePressureAtAxis(), ring.atmospherePressureAtY(10_000.0), 0.0);
 
-        // Reference: RK4 integration of d ln p/dh = M*omega^2*(R - h)/(R_gas*T),
-        // which knows nothing about the closed-form solution under test.
-        for (double target : new double[] {32.0, 160.0, 1_000.0, radius * 0.5, radius}) {
-            int steps = 40_000;
-            double step = target / steps;
-            double lnRatio = 0.0;
-            for (int i = 0; i < steps; i++) {
-                double a = i * step;
-                double k1 = molarOverRT * omegaSquared * (radius - a);
-                double k2 = molarOverRT * omegaSquared * (radius - (a + step * 0.5));
-                double k4 = molarOverRT * omegaSquared * (radius - (a + step));
-                lnRatio += step * (k1 + 4.0 * k2 + k4) / 6.0;
-            }
-            assertEquals(Math.exp(-lnRatio), ring.atmospherePressureRatioAt(target), 1.0e-9,
-                    "pressure ratio at altitude " + target);
+        double previous = Double.POSITIVE_INFINITY;
+        for (double y = 64.0; y <= ring.physicalCenterY(); y += 64.0) {
+            double pressure = ring.atmospherePressureAtY(y);
+            assertTrue(pressure <= previous, "pressure must not rise with altitude at Y=" + y);
+            assertTrue(pressure > 0.0);
+            previous = pressure;
         }
 
-        assertEquals(1.0, ring.atmospherePressureRatioAt(0.0), 0.0);
-        assertEquals(1.0, ring.atmospherePressureRatioAt(-50.0), 0.0);
-        assertEquals(ring.atmosphereAxisPressureRatio(), ring.atmospherePressureRatioAt(radius), 0.0);
-        assertEquals(ring.atmospherePressureRatioAt(radius), ring.atmospherePressureRatioAt(radius * 2.0), 0.0);
-        assertTrue(ring.atmospherePressureRatioAt(160.0) < ring.atmospherePressureRatioAt(32.0));
-        // An isothermal exponential would be far thinner at the axis than the exact rotating frame.
-        double isothermal = Math.exp(-radius / ring.atmosphereScaleHeight());
-        assertTrue(isothermal < ring.atmosphereAxisPressureRatio());
+        // A steeper falloff empties the ring faster; the surface stays at 1 atm.
+        RingGeometry thin = ring.withAtmosphereFalloff(0.005);
+        assertEquals(1.0, thin.atmospherePressureAtY(64.0), 0.0);
+        assertTrue(thin.atmospherePressureAtY(320.0) < ring.atmospherePressureAtY(320.0));
+        assertTrue(thin.atmospherePressureAtAxis() < ring.atmospherePressureAtAxis());
     }
 
     @Test
-    void columnFractionsAndRimRetentionFollowHydrostaticEquilibrium() {
+    void atmosphereAltitudeAtFractionInvertsFalloffAndStopsAtTheAxis() {
         RingGeometry ring = new RingGeometry(256, 16_384);
 
-        assertEquals(0.987769248921419, ring.atmosphereFractionAbove(32.0), 1.0e-12);
-        assertEquals(1.223075107858096e-2, ring.atmosphereFractionBelow(32.0), 1.0e-12);
-        assertEquals(0.0, ring.atmosphereFractionBelow(0.0), 0.0);
-        assertEquals(1.0, ring.atmosphereFractionAbove(0.0), 0.0);
-        assertEquals(1.0, ring.atmosphereFractionAbove(0.0)
-                + ring.atmosphereFractionBelow(0.0), 0.0);
-        assertEquals(RingGeometry.STANDARD_ATMOSPHERE_ATM * ring.atmosphereFractionBelow(160.0),
-                ring.atmospherePressureAt(0.0) - ring.atmospherePressureAt(160.0), 1.0e-12);
-
-        // The default ring is small enough that standard air still reaches the spin axis.
-        assertTrue(ring.atmosphereAxisPressureRatio() > 0.5);
-        assertEquals(ring.radius(), ring.atmosphereTopAltitude(0.001), 0.0);
-        assertEquals(0.0, ring.atmosphereTopAltitude(1.0), 0.0);
-        assertThrows(IllegalArgumentException.class, () -> ring.atmosphereTopAltitude(1.5));
-    }
-
-    @Test
-    void atmosphereTopAltitudeInvertsThePressureProfileWhereItIsReachable() {
-        // A very long ring keeps the exponential regime inside its own interior.
-        RingGeometry longRing = new RingGeometry(256, 1_048_576);
-        double top = longRing.atmosphereTopAltitude(0.001);
-
-        assertTrue(top > 0.0 && top < longRing.radius());
-        assertEquals(0.001, longRing.atmospherePressureRatioAt(top), 1.0e-12);
+        assertEquals(0.0, ring.atmosphereAltitudeAtFraction(1.0), 0.0);
+        assertEquals(Math.log(2.0) / 0.001, ring.atmosphereAltitudeAtFraction(0.5), 1.0e-9);
+        assertEquals(0.5, ring.atmospherePressureAtAltitude(
+                ring.atmosphereAltitudeAtFraction(0.5)), 1.0e-12);
+        assertEquals(ring.radius(), ring.atmosphereAltitudeAtFraction(1.0e-12), 0.0);
+        assertEquals(0.0, ring.withAtmosphereFalloff(0.0).atmosphereAltitudeAtFraction(0.5), 0.0);
+        assertThrows(IllegalArgumentException.class, () -> ring.atmosphereAltitudeAtFraction(0.0));
+        assertThrows(IllegalArgumentException.class, () -> ring.atmosphereAltitudeAtFraction(1.5));
     }
 }

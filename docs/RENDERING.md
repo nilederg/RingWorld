@@ -304,13 +304,12 @@ and exponent, and the curved-cloud fade are named values in versioned
 `RingRenderProfile` policy rather than shader literals. Real chunks remain
 authoritative geometry.
 
-The two haze endpoints are the reference opacity of the atmosphere at one
-standard atmosphere of surface pressure. `RingRenderProfile.create` passes them
-through Beer-Lambert (`1 - (1 - haze)^atmosphereAtm`). Both endpoints are
-currently held at zero and the reveal strengths at 1.0 in every atmosphere, so
-the Atlas carries no aerial haze of its own (visual profile 8); the Beer-Lambert
-scaling stays wired for a future custom atmosphere shader, which will own aerial
-haze instead.
+Both haze endpoints are held at zero and the reveal strengths at 1.0 in every
+atmosphere, and they are constants: `RingRenderProfile` does not read the
+descended air falloff rate at all. The Atlas therefore carries no aerial haze of
+its own at any pressure (visual profile 8), and a future custom atmosphere
+shader will own aerial haze instead. Air pressure today only drives drag
+(`RingRotationPhysics.airDragRetention`) and the customizer readouts.
 
 When the actual render camera is in water the Atlas is still drawn, but the
 submerged proxy applies the live shader fog: `RingSurfaceTextureRenderer`

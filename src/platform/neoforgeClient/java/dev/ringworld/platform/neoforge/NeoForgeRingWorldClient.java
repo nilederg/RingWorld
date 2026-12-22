@@ -102,6 +102,8 @@ public final class NeoForgeRingWorldClient {
                 event.enqueueWork(() -> dev.ringworld.client.compat.DhAtlasSupport.initialize(
                         net.neoforged.fml.ModList.get().isLoaded("distanthorizons"))));
         ClientRingState.configureCacheDirectory(FMLPaths.GAMEDIR.get().resolve("ringworld-cache"));
+        dev.ringworld.world.RingGeometryLookup.installClientGeometry(
+                dev.ringworld.client.ClientRingState::geometry);
         RingClientPayloadTransport.configure(new NeoForgePayloadTransport());
         NeoForgeRingWorldNetworking.configureClientPayloadHandler(
                 NeoForgeRingWorldClient::handleClientPayload);
@@ -260,7 +262,7 @@ public final class NeoForgeRingWorldClient {
         }
         RingWorldClientSession.clear();
         long fingerprint = RingSettingsHandshake.fingerprintFor(payload);
-        ClientRingState.set(new RingGeometry(payload.width(), payload.circumference(), false, payload.atmosphereAtm()),
+        ClientRingState.set(new RingGeometry(payload.width(), payload.circumference(), false, payload.atmosphereFalloff()),
                 payload.wallHeight(), payload.surfaceReferenceY(),
                 payload.terrainNoiseMapping(), payload.wallStyle(), payload.skyProfile(),
                 payload.generationSettings(), payload.seed(), payload.formatVersion(), fingerprint);

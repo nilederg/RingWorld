@@ -119,25 +119,11 @@ public record RingRenderProfile(
                 viewDistanceBlocks, effective, half,
                 liveStart, liveEnd, proxyStart, proxyEnd, detailStart, detailEnd,
                 REVEAL_NEAR, REVEAL_FAR,
-                scaledHaze(HAZE_NEAR, geometry.atmosphereAtm()),
-                scaledHaze(HAZE_FAR, geometry.atmosphereAtm()),
-                HAZE_EXPONENT,
+                HAZE_NEAR, HAZE_FAR, HAZE_EXPONENT,
                 cloudStart, cloudEnd,
                 textureColumns, textureRows, circumferenceSegments, widthBands, vertices,
                 (double)geometry.circumferenceBlocks() / textureColumns,
                 (double)geometry.widthBlocks() / textureRows);
-    }
-
-    /**
-     * Beer-Lambert opacity of the reference haze layer at a designed surface
-     * pressure. Optical depth scales with column density, hence with pressure:
-     * one atmosphere reproduces the reference haze exactly, a thinner
-     * atmosphere clears the view, and vacuum removes the haze completely.
-     */
-    public static double scaledHaze(double referenceOpacity, double atmosphereAtm) {
-        if (atmosphereAtm == 1.0) return referenceOpacity;
-        if (atmosphereAtm <= 0.0) return 0.0;
-        return 1.0 - Math.pow(1.0 - referenceOpacity, atmosphereAtm);
     }
 
     public boolean wholeRingViewRequested() {

@@ -19,7 +19,7 @@ public record RingWorldConfig(int widthBlocks, int circumferenceBlocks, int wall
                               boolean testMode, int testViewDistanceChunks,
                               boolean pregenerateTerrainAtlas,
                               boolean requestOceanMonument, boolean netherTorus,
-                              double atmosphereAtm) {
+                              double atmosphereFalloff) {
     /** Pre-atmosphere bootstrap layout; assumes the standard surface pressure. */
     public RingWorldConfig(int widthBlocks, int circumferenceBlocks, int wallHeightBlocks,
                            RingWallStyle wallStyle, RingSkyProfile skyProfile,
@@ -30,7 +30,7 @@ public record RingWorldConfig(int widthBlocks, int circumferenceBlocks, int wall
         this(widthBlocks, circumferenceBlocks, wallHeightBlocks, wallStyle, skyProfile,
                 generationSettings, testMode, testViewDistanceChunks,
                 pregenerateTerrainAtlas, requestOceanMonument, netherTorus,
-                RingGeometry.STANDARD_ATMOSPHERE_ATM);
+                RingGeometry.DEFAULT_ATMOSPHERE_FALLOFF);
     }
 
     public static final String NETHER_OVERRIDE = "ringworld.netherTorus";
@@ -105,8 +105,8 @@ public record RingWorldConfig(int widthBlocks, int circumferenceBlocks, int wall
             properties.setProperty("pregenerateTerrainAtlas", "true");
             properties.setProperty("requestOceanMonument", "false");
             properties.setProperty("netherTorus", "true");
-            properties.setProperty("atmosphereAtm",
-                    Double.toString(RingGeometry.STANDARD_ATMOSPHERE_ATM));
+            properties.setProperty("atmosphereFalloff",
+                    Double.toString(RingGeometry.DEFAULT_ATMOSPHERE_FALLOFF));
             try {
                 Files.createDirectories(path.getParent());
                 try (Writer writer = Files.newBufferedWriter(path)) {
@@ -128,12 +128,12 @@ public record RingWorldConfig(int widthBlocks, int circumferenceBlocks, int wall
                 properties.getProperty("pregenerateTerrainAtlas", "true"));
         boolean requestOceanMonument = Boolean.parseBoolean(
                 properties.getProperty("requestOceanMonument", "false"));
-        double atmosphereAtm = decimal(properties, "atmosphereAtm",
-                RingGeometry.STANDARD_ATMOSPHERE_ATM);
+        double atmosphereFalloff = decimal(properties, "atmosphereFalloff",
+                RingGeometry.DEFAULT_ATMOSPHERE_FALLOFF);
         // Saved worlds ignore this bootstrap layout, so retain structural parsing
         // support for old configuration while first-world creation applies the
         // stricter new-world admission below.
-        new RingGeometry(width, circumference, false, atmosphereAtm);
+        new RingGeometry(width, circumference, false, atmosphereFalloff);
         if (wallHeight < 32) throw new IllegalArgumentException("wallHeightBlocks must be at least 32");
         if (testViewDistance < 2 || testViewDistance > 32) {
             throw new IllegalArgumentException(
@@ -142,9 +142,9 @@ public record RingWorldConfig(int widthBlocks, int circumferenceBlocks, int wall
         loaded = new RingWorldConfig(width, circumference, wallHeight, wallStyle, skyProfile,
                 generationSettings,
                 testMode, testViewDistance, pregenerateTerrainAtlas, requestOceanMonument,
-                configuredNetherTorus(properties), atmosphereAtm);
-        RingWorldMod.LOGGER.info("RingWorld bootstrap settings: width={}, circumference={}, wallHeight={}, wallStyle={}, skyProfile={}, atmosphereAtm={}, testMode={}, testViewDistance={}, pregenerateTerrainAtlas={}, requestOceanMonument={}",
-                width, circumference, wallHeight, wallStyle, skyProfile, atmosphereAtm, testMode,
+                configuredNetherTorus(properties), atmosphereFalloff);
+        RingWorldMod.LOGGER.info("RingWorld bootstrap settings: width={}, circumference={}, wallHeight={}, wallStyle={}, skyProfile={}, atmosphereFalloff={}, testMode={}, testViewDistance={}, pregenerateTerrainAtlas={}, requestOceanMonument={}",
+                width, circumference, wallHeight, wallStyle, skyProfile, atmosphereFalloff, testMode,
                 testViewDistance, pregenerateTerrainAtlas, requestOceanMonument);
         return loaded;
     }
@@ -191,14 +191,14 @@ public record RingWorldConfig(int widthBlocks, int circumferenceBlocks, int wall
             boolean requestOceanMonument, boolean netherTorus) {
         return saveBootstrapLayout(widthBlocks, circumferenceBlocks, wallHeightBlocks, wallStyle,
                 skyProfile, generationSettings, requestOceanMonument, netherTorus,
-                load().atmosphereAtm());
+                load().atmosphereFalloff());
     }
 
     public static synchronized RingWorldConfig saveBootstrapLayout(
             int widthBlocks, int circumferenceBlocks, int wallHeightBlocks,
             RingWallStyle wallStyle, RingSkyProfile skyProfile,
             RingWorldGenerationSettings generationSettings,
-            boolean requestOceanMonument, boolean netherTorus, double atmosphereAtm) {
+            boolean requestOceanMonument, boolean netherTorus, double atmosphereFalloff) {
         if (wallStyle == null) throw new IllegalArgumentException("wall style is required");
         if (skyProfile == null) throw new IllegalArgumentException("sky profile is required");
         if (generationSettings == null) {
@@ -208,9 +208,9 @@ public record RingWorldConfig(int widthBlocks, int circumferenceBlocks, int wall
                 wallStyle.thicknessBlocks(),
                 RingTerrainAtlas.SAMPLE_STEP_BLOCKS);
         // Validate the designed atmosphere before anything is persisted.
-        new RingGeometry(widthBlocks, circumferenceBlocks, false, atmosphereAtm);
+        new RingGeometry(widthBlocks, circumferenceBlocks, false, atmosphereFalloff);
         boolean effectiveMonumentRequest = effectiveOceanMonumentRequest(
-                new RingGeometry(widthBlocks, circumferenceBlocks, false, atmosphereAtm),
+                new RingGeometry(widthBlocks, circumferenceBlocks, false, atmosphereFalloff),
                 requestOceanMonument);
         RingWorldConfig current = load();
         RingWorldConfig replacement = new RingWorldConfig(
@@ -218,7 +218,7 @@ public record RingWorldConfig(int widthBlocks, int circumferenceBlocks, int wall
                 generationSettings,
                 current.testMode(), current.testViewDistanceChunks(),
                 current.pregenerateTerrainAtlas(), effectiveMonumentRequest, netherTorus,
-                atmosphereAtm);
+                atmosphereFalloff);
         Properties properties = new Properties();
         properties.setProperty("widthBlocks", Integer.toString(widthBlocks));
         properties.setProperty("circumferenceBlocks", Integer.toString(circumferenceBlocks));
@@ -244,7 +244,7 @@ public record RingWorldConfig(int widthBlocks, int circumferenceBlocks, int wall
                 Boolean.toString(current.pregenerateTerrainAtlas()));
         properties.setProperty("requestOceanMonument", Boolean.toString(effectiveMonumentRequest));
         properties.setProperty("netherTorus", Boolean.toString(netherTorus));
-        properties.setProperty("atmosphereAtm", Double.toString(atmosphereAtm));
+        properties.setProperty("atmosphereFalloff", Double.toString(atmosphereFalloff));
         Path path = configPath();
         try {
             Files.createDirectories(path.getParent());
@@ -261,9 +261,9 @@ public record RingWorldConfig(int widthBlocks, int circumferenceBlocks, int wall
                     "Ignored ocean-monument request: width={} cannot fit its required margins",
                     widthBlocks);
         }
-        RingWorldMod.LOGGER.info("Updated first-world RingWorld layout: {}x{}, wallHeight={}, wallStyle={}, skyProfile={}, atmosphereAtm={}, requestOceanMonument={}",
+        RingWorldMod.LOGGER.info("Updated first-world RingWorld layout: {}x{}, wallHeight={}, wallStyle={}, skyProfile={}, atmosphereFalloff={}, requestOceanMonument={}",
                 circumferenceBlocks, widthBlocks, wallHeightBlocks, wallStyle, skyProfile,
-                atmosphereAtm, effectiveMonumentRequest);
+                atmosphereFalloff, effectiveMonumentRequest);
         return replacement;
     }
 

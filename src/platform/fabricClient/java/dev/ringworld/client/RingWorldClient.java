@@ -135,6 +135,7 @@ public final class RingWorldClient implements ClientModInitializer {
             context.register(ResourceLocation.fromNamespaceAndPath("ringworld", "ring_star"),
                     DefaultVertexFormat.POSITION_TEX, RingSurfaceTextureRenderer::installStarShader);
         });
+        dev.ringworld.world.RingGeometryLookup.installClientGeometry(ClientRingState::geometry);
         RingClientPayloadTransport.configure(new FabricRingClientPayloadTransport());
         ClientRingState.configureCacheDirectory(
                 FabricLoader.getInstance().getGameDir().resolve("ringworld-cache"));
@@ -178,7 +179,7 @@ public final class RingWorldClient implements ClientModInitializer {
                     }
                     clearRingSession();
                     ClientRingState.set(
-                            new RingGeometry(payload.width(), payload.circumference(), false, payload.atmosphereAtm()),
+                            new RingGeometry(payload.width(), payload.circumference(), false, payload.atmosphereFalloff()),
                             payload.wallHeight(), payload.surfaceReferenceY(),
                             payload.terrainNoiseMapping(), payload.wallStyle(), payload.skyProfile(),
                             payload.generationSettings(), payload.seed(),

@@ -75,7 +75,7 @@ public final class RingWorldEditorScreen extends Screen {
         circumference = Integer.toString(config.circumferenceBlocks());
         widthBlocks = Integer.toString(config.widthBlocks());
         wallHeight = Integer.toString(config.wallHeightBlocks());
-        atmosphere = RingWorldCreationUiModel.formatAtmosphere(config.atmosphereAtm());
+        atmosphere = RingWorldCreationUiModel.formatFalloff(config.atmosphereFalloff());
         thickness = Integer.toString(config.wallStyle().thicknessBlocks());
         decay = Integer.toString(config.wallStyle().decayPercent());
         palette = config.wallStyle().palette();
@@ -159,7 +159,7 @@ public final class RingWorldEditorScreen extends Screen {
         wallHeightField = number(b.x() + (each + gap) * 2, fieldsY, each,
                 "Wall height", wallHeight, value -> wallHeight = value);
         atmosphereField = number(b.x() + (each + gap) * 3, fieldsY, each,
-                "Atmosphere", atmosphere, value -> atmosphere = value);
+                "Air falloff", atmosphere, value -> atmosphere = value);
         if (!b.compact()) {
             addRenderableWidget(Button.builder(Component.literal(
                             showDetails ? "Hide size details" : "Size details & estimates"),
@@ -361,7 +361,7 @@ public final class RingWorldEditorScreen extends Screen {
                 || !widthBlocks.equals(Integer.toString(original.widthBlocks()))
                 || !wallHeight.equals(Integer.toString(original.wallHeightBlocks()))
                 || !atmosphere.equals(
-                        RingWorldCreationUiModel.formatAtmosphere(original.atmosphereAtm()))
+                        RingWorldCreationUiModel.formatFalloff(original.atmosphereFalloff()))
                 || !validWallStyle().equals(original.wallStyle())
                 || !thickness.equals(Integer.toString(original.wallStyle().thicknessBlocks()))
                 || !decay.equals(Integer.toString(original.wallStyle().decayPercent()))
@@ -389,7 +389,7 @@ public final class RingWorldEditorScreen extends Screen {
             RingWorldConfig.saveBootstrapLayout(report.geometry().widthBlocks(),
                     report.geometry().circumferenceBlocks(), report.wallHeightBlocks(),
                     validWallStyle(), new RingSkyProfile(backdrop, sun, RingSkyProfile.FORMAT_VERSION),
-                    generation, monument, netherTorus, report.geometry().atmosphereAtm());
+                    generation, monument, netherTorus, report.geometry().atmosphereFalloff());
             if (previewSeedUsed) owner.ringworld$setPreviewSeedText(selectedSeed);
             else if (!selectedSeed.equals(owner.ringworld$seedText())) owner.ringworld$setSeedText(selectedSeed);
             owner.ringworld$refreshLayoutButton();
@@ -484,7 +484,7 @@ public final class RingWorldEditorScreen extends Screen {
         int each = (b.innerWidth() - 12) / 4;
         String[] labels = b.compact()
                 ? new String[]{"Around", "Width", "Rim", "Air"}
-                : new String[]{"Circumference", "Width", "Wall height", "Atmosphere"};
+                : new String[]{"Circumference", "Width", "Wall height", "Air falloff"};
         for (int i = 0; i < labels.length; i++) {
             g.drawString(font, Component.literal(labels[i]), b.x() + (each + 4) * i, y, LABEL);
         }
@@ -507,8 +507,8 @@ public final class RingWorldEditorScreen extends Screen {
         } catch (NumberFormatException ignored) { }
         if (v.report() != null) {
             RingGeometry geometry = v.report().geometry();
-            ringMaths.append(RingWorldCreationUiModel.atmosphereSummary(
-                    geometry, v.report().wallHeightBlocks())).append('\n');
+            ringMaths.append(RingWorldCreationUiModel.airPressureSummary(geometry))
+                    .append('\n');
         }
         ringMaths.append(summary);
 

@@ -103,21 +103,21 @@ class RingRenderProfileTest {
     }
 
     @Test
-    void aerialHazeStaysDisabledAtEveryAtmospherePressure() {
-        RingGeometry standard = new RingGeometry(416, 2_048);
-        RingGeometry vacuum = new RingGeometry(416, 2_048, false, 0.0);
-        RingGeometry thin = new RingGeometry(416, 2_048, false, 0.25);
-        RingGeometry dense = new RingGeometry(416, 2_048, false, 4.0);
+    void aerialHazeStaysDisabledAtEveryAtmosphereFalloff() {
+        RingGeometry defaultFalloff = new RingGeometry(416, 2_048);
+        RingGeometry uniform = new RingGeometry(416, 2_048, false, 0.0);
+        RingGeometry gentle = new RingGeometry(416, 2_048, false, 0.0005);
+        RingGeometry steep = new RingGeometry(416, 2_048, false, 0.02);
 
-        RingRenderProfile reference = RingRenderProfile.create(standard, 448.0);
+        RingRenderProfile reference = RingRenderProfile.create(defaultFalloff, 448.0);
         assertEquals(RingRenderProfile.HAZE_NEAR, reference.hazeNear(), 0.0);
         assertEquals(RingRenderProfile.HAZE_FAR, reference.hazeFar(), 0.0);
         assertEquals(RingRenderProfile.HAZE_EXPONENT, reference.hazeExponent(), 0.0);
 
-        for (RingGeometry geometry : new RingGeometry[]{standard, vacuum, thin, dense}) {
+        for (RingGeometry geometry : new RingGeometry[]{defaultFalloff, uniform, gentle, steep}) {
             RingRenderProfile profile = RingRenderProfile.create(geometry, 448.0);
-            // The Atlas carries no aerial haze of its own; a custom atmosphere
-            // shader owns it instead.
+            // The Atlas carries no aerial haze of its own at any falloff rate;
+            // a custom atmosphere shader owns it instead.
             assertEquals(0.0, profile.hazeNear(), 0.0);
             assertEquals(0.0, profile.hazeFar(), 0.0);
             assertEquals(1.0, profile.revealNear(), 0.0);
@@ -127,16 +127,5 @@ class RingRenderProfileTest {
             assertEquals(reference.cloudFadeEndBlocks(), profile.cloudFadeEndBlocks(), 0.0);
             assertEquals(reference.proxyFadeEndBlocks(), profile.proxyFadeEndBlocks(), 0.0);
         }
-    }
-
-    @Test
-    void scaledHazeKeepsTheReferenceOpacityAtOneAtmosphere() {
-        assertEquals(RingRenderProfile.HAZE_NEAR,
-                RingRenderProfile.scaledHaze(RingRenderProfile.HAZE_NEAR, 1.0), 0.0);
-        assertEquals(0.0, RingRenderProfile.scaledHaze(RingRenderProfile.HAZE_FAR, 0.0), 0.0);
-        assertEquals(0.0, RingRenderProfile.scaledHaze(0.75, 0.0), 0.0);
-        assertTrue(RingRenderProfile.scaledHaze(0.16, 8.0)
-                > RingRenderProfile.scaledHaze(0.16, 4.0));
-        assertTrue(RingRenderProfile.scaledHaze(0.16, 8.0) < 1.0);
     }
 }

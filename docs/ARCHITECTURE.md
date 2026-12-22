@@ -607,23 +607,27 @@ circumference
 seed
 wallHeight
 surfaceReferenceY
-atmosphereAtm (optional, format 6+; defaults to 1.0)
+atmosphereFalloff (optional, format 7+; defaults to 0.001)
 format
 layoutFingerprint (derived, not serialized)
 ```
 
-`atmosphereAtm` is the single free parameter of the ring's atmosphere model
-(`RingGeometry`): the designed surface pressure in standard atmospheres, 0 for
-vacuum and 8 at most. The ring holds its air against the inner surface with
-centrifugal force, so the atmosphere is an isothermal hydrostatic column in the
-rotating frame, `d ln p/dh = M*omega^2*(R-h)/(R_gas*T)` with `T = 288.15 K` and
-dry-air molar mass, whose scale height `H = R_gas*T/(M*g)` follows from the
-ring's own fixed 32 block/s^2 surface gravity. Column fractions (what a rim top
-can retain) and the pressure left at the spin axis are derived from that one
-number; the Beer-Lambert haze opacity is derived the same way but its reference
-endpoints are currently zero, because the Atlas applies no aerial haze of its
-own while a custom atmosphere shader is pending. Settings before format 6
-require 1.0 atm.
+`atmosphereFalloff` is the single free parameter of the ring's internal
+atmosphere model (`RingGeometry`): an exponential falloff rate in e-folds per
+block (default 0.001, i.e. one e-fold per 1,000 blocks; 0 means uniform air;
+0.05 at most). Surface pressure is fixed at `SURFACE_PRESSURE_ATM = 1.0` atm and
+pressure at altitude `h` above the reference surface is
+`p(h) = 1 atm * exp(-falloff * h)`, clamped at the spin axis (`h = radius`),
+with no temperature, molar mass or rotating-frame hydrostatic integration. The
+value is a designer's curve, not a gas-law derivation. It drives two things:
+the customizer's inline readout (`Air: Y320 <p> atm; axis <p> atm`) and the
+pressure scaling of atmospheric drag, where
+`RingRotationPhysics.airDragRetention(geometry, y)` returns vanilla's 0.91F
+horizontal retention at 1 atm and eases to 1.0 (no drag) as pressure falls, via
+`LivingEntityAirDragMixin` (server) and `ClientLivingEntityAirDragMixin`
+(client). Aerial haze is *not* driven by it: the Atlas keeps both haze endpoints
+at zero at every falloff rate until a custom atmosphere shader exists. Settings
+before format 7 require the default falloff.
 
 For a copied 1.21.11 RingWorld, the legacy file is:
 

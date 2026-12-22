@@ -51,6 +51,21 @@ public final class RingRotationPhysics {
         return geometry.radius() / radius;
     }
 
+    /** Vanilla per-tick horizontal air-drag retention at full surface pressure. */
+    public static final double AIR_DRAG_RETENTION = 0.91;
+
+    /**
+     * Horizontal air-drag retention for one tick at an intrinsic {@code y}:
+     * vanilla's 0.91 at the reference surface, easing towards 1.0 (no drag) as
+     * the local air pressure falls. Linear in {@link RingGeometry} pressure,
+     * so vacuum carries no air drag and toroidal geometry keeps vanilla drag.
+     */
+    public static double airDragRetention(RingGeometry geometry, double y) {
+        if (geometry == null || geometry.toroidal()) return AIR_DRAG_RETENTION;
+        double pressure = geometry.atmospherePressureAtY(y);
+        return 1.0 - (1.0 - AIR_DRAG_RETENTION) * pressure;
+    }
+
     /**
      * Residual acceleration in blocks/s^2 for {@code velocity} in blocks/s,
      * where {@code velocity.x} is the physical tangential speed.

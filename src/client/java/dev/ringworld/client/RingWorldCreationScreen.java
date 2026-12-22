@@ -39,8 +39,8 @@ public final class RingWorldCreationScreen extends Screen {
     private boolean requestOceanMonument;
     private boolean netherTorus;
     private RingWallStyle wallStyle;
-    private String atmosphere = RingWorldCreationUiModel.formatAtmosphere(
-            dev.ringworld.world.RingGeometry.STANDARD_ATMOSPHERE_ATM);
+    private String atmosphere = RingWorldCreationUiModel.formatFalloff(
+            dev.ringworld.world.RingGeometry.DEFAULT_ATMOSPHERE_FALLOFF);
     private RingSkyProfile.Backdrop skyBackdrop;
     private RingSkyProfile.LightSource sunStyle;
     private RingWorldGenerationSettings generationSettings;
@@ -74,7 +74,7 @@ public final class RingWorldCreationScreen extends Screen {
                 ? Integer.toString(config.wallHeightBlocks()) : wallHeightField.getValue();
         if (circumferenceField == null) {
             netherTorus = config.netherTorus();
-            atmosphere = RingWorldCreationUiModel.formatAtmosphere(config.atmosphereAtm());
+            atmosphere = RingWorldCreationUiModel.formatFalloff(config.atmosphereFalloff());
         }
         boolean draftMonument = circumferenceField == null
                 ? config.requestOceanMonument() : requestOceanMonument;
@@ -206,7 +206,7 @@ public final class RingWorldCreationScreen extends Screen {
         sunStyle = saved.skyProfile().lightSource();
         generationSettings = saved.generationSettings();
         netherTorus = saved.netherTorus();
-        atmosphere = RingWorldCreationUiModel.formatAtmosphere(saved.atmosphereAtm());
+        atmosphere = RingWorldCreationUiModel.formatFalloff(saved.atmosphereFalloff());
         wallPresetButton.setMessage(wallPresetMessage());
         skyBackdropButton.setMessage(skyBackdropMessage());
         sunStyleButton.setMessage(sunStyleMessage());
@@ -324,7 +324,7 @@ public final class RingWorldCreationScreen extends Screen {
                     confirmedReport.geometry().circumferenceBlocks(),
                     confirmedReport.wallHeightBlocks(), wallStyle, skyProfile(),
                     generationSettings, requestOceanMonument, netherTorus,
-                    confirmedReport.geometry().atmosphereAtm());
+                    confirmedReport.geometry().atmosphereFalloff());
             if (parent instanceof LayoutButtonOwner owner) {
                 owner.ringworld$refreshLayoutButton();
             }

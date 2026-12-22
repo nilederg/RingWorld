@@ -30,6 +30,7 @@
     "LevelChunkMixin",
     "LevelMixin",
     "ServerLevelRotationPhysicsMixin",
+    "LivingEntityAirDragMixin",
     "MapItemMixin",
     "MapItemSavedDataMixin",
     "MinecraftServerMixin",

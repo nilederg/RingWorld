@@ -138,4 +138,46 @@ class RingRotationPhysicsTest {
                     "vertical acceleration at " + tangential + "," + vy);
         }
     }
+
+    @Test
+    void airDragRetentionScalesWithLocalPressure() {
+        // Vanilla 0.91F at the 1 atm reference surface.
+        assertEquals(RingRotationPhysics.AIR_DRAG_RETENTION,
+                RingRotationPhysics.airDragRetention(RING, SURFACE_Y), 0.0);
+        assertEquals(0.91, RingRotationPhysics.AIR_DRAG_RETENTION, 0.0);
+        assertEquals(RingRotationPhysics.AIR_DRAG_RETENTION,
+                RingRotationPhysics.airDragRetention(RING, SURFACE_Y - 200.0), 0.0);
+
+        // Higher up, the drag deficit shrinks in proportion to the local pressure.
+        double p320 = RING.atmospherePressureAtY(320.0);
+        assertEquals(1.0 - 0.09 * p320, RingRotationPhysics.airDragRetention(RING, 320.0), 1.0e-12);
+        double pAxis = RING.atmospherePressureAtAxis();
+        assertEquals(1.0 - 0.09 * pAxis,
+                RingRotationPhysics.airDragRetention(RING, RING.physicalCenterY()), 1.0e-12);
+
+        // Monotone: retention only ever rises with altitude towards no drag at all.
+        double previous = 0.0;
+        for (double y = SURFACE_Y; y <= RING.physicalCenterY(); y += 16.0) {
+            double retention = RingRotationPhysics.airDragRetention(RING, y);
+            assertTrue(retention >= previous, "drag retention fell at Y=" + y);
+            assertTrue(retention >= RingRotationPhysics.AIR_DRAG_RETENTION && retention <= 1.0);
+            previous = retention;
+        }
+
+        // A steeper falloff is thinner air: less drag at the same altitude.
+        RingGeometry steep = RING.withAtmosphereFalloff(0.01);
+        assertTrue(RingRotationPhysics.airDragRetention(steep, 320.0)
+                > RingRotationPhysics.airDragRetention(RING, 320.0));
+        // Uniform air keeps vanilla drag at every altitude.
+        RingGeometry uniform = RING.withAtmosphereFalloff(0.0);
+        for (double y : new double[] {SURFACE_Y, 320.0, RING.physicalCenterY()}) {
+            assertEquals(RingRotationPhysics.AIR_DRAG_RETENTION,
+                    RingRotationPhysics.airDragRetention(uniform, y), 1.0e-12);
+        }
+        // Toroidal geometry and missing geometry are not a spinning ring.
+        assertEquals(RingRotationPhysics.AIR_DRAG_RETENTION,
+                RingRotationPhysics.airDragRetention(RING.netherTorus(), 320.0), 0.0);
+        assertEquals(RingRotationPhysics.AIR_DRAG_RETENTION,
+                RingRotationPhysics.airDragRetention(null, 320.0), 0.0);
+    }
 }

@@ -25,7 +25,7 @@ public final class RingWorldSettings extends SavedData {
             ResourceLocation.fromNamespaceAndPath(RingWorldMod.MOD_ID, "settings");
     private static final String STORAGE_KEY = STORAGE_ID.getNamespace() + "/" + STORAGE_ID.getPath();
     public static final String LEGACY_STORAGE_KEY = RingWorldMod.MOD_ID + "_settings";
-    public static final int FORMAT_VERSION = 6;
+    public static final int FORMAT_VERSION = 7;
     public static final int DEFAULT_WIDTH = 256;
     public static final int DEFAULT_CIRCUMFERENCE = 16_384;
     /** 160 blocks from minimum build height: a visible top near Y=96 in vanilla terrain. */
@@ -50,8 +50,8 @@ public final class RingWorldSettings extends SavedData {
             RingWorldGenerationSettings.CODEC.optionalFieldOf(
                             "generation", RingWorldGenerationSettings.DEFAULT)
                     .forGetter(RingWorldSettings::generationSettings),
-            Codec.DOUBLE.optionalFieldOf("atmosphereAtm", RingGeometry.STANDARD_ATMOSPHERE_ATM)
-                    .forGetter(RingWorldSettings::atmosphereAtm),
+            Codec.DOUBLE.optionalFieldOf("atmosphereFalloff", RingGeometry.DEFAULT_ATMOSPHERE_FALLOFF)
+                    .forGetter(RingWorldSettings::atmosphereFalloff),
             Codec.INT.fieldOf("format").forGetter(RingWorldSettings::formatVersion)
     ).apply(instance, RingWorldSettings::new));
     private static final SavedData.Factory<RingWorldSettings> FACTORY = new SavedData.Factory<>(
@@ -65,7 +65,7 @@ public final class RingWorldSettings extends SavedData {
     private final int terrainNoiseMapping;
     private final RingWallStyle wallStyle;
     private final RingWorldGenerationSettings generationSettings;
-    private final double atmosphereAtm;
+    private final double atmosphereFalloff;
     private final int formatVersion;
 
     public RingWorldSettings() {
@@ -73,7 +73,7 @@ public final class RingWorldSettings extends SavedData {
                 0L, RingWorldConfig.load().wallHeightBlocks(),
                 (int)RingGeometry.SURFACE_Y, RingTerrainNoiseMapping.CURRENT,
                 RingWorldConfig.load().wallStyle(), RingWorldConfig.load().generationSettings(),
-                RingWorldConfig.load().atmosphereAtm(), FORMAT_VERSION);
+                RingWorldConfig.load().atmosphereFalloff(), FORMAT_VERSION);
         // This constructor is used only when no saved state exists yet.
         RingWorldConfig.validateNewWorldLayout(widthBlocks, circumferenceBlocks, wallHeightBlocks,
                 wallStyle.thicknessBlocks(),
@@ -117,15 +117,15 @@ public final class RingWorldSettings extends SavedData {
                              int formatVersion) {
         this(widthBlocks, circumferenceBlocks, generatorSeed, wallHeightBlocks,
                 surfaceReferenceY, terrainNoiseMapping, wallStyle, generationSettings,
-                RingGeometry.STANDARD_ATMOSPHERE_ATM, formatVersion);
+                RingGeometry.DEFAULT_ATMOSPHERE_FALLOFF, formatVersion);
     }
 
     public RingWorldSettings(int widthBlocks, int circumferenceBlocks, long generatorSeed,
                              int wallHeightBlocks, int surfaceReferenceY,
                              int terrainNoiseMapping, RingWallStyle wallStyle,
                              RingWorldGenerationSettings generationSettings,
-                             double atmosphereAtm, int formatVersion) {
-        new RingGeometry(widthBlocks, circumferenceBlocks, false, atmosphereAtm);
+                             double atmosphereFalloff, int formatVersion) {
+        new RingGeometry(widthBlocks, circumferenceBlocks, false, atmosphereFalloff);
         if (wallHeightBlocks < 32) throw new IllegalArgumentException("wall height must be at least 32 blocks");
         if (surfaceReferenceY != (int)RingGeometry.SURFACE_Y) {
             throw new IllegalArgumentException("RingWorld settings require surfaceReferenceY="
@@ -151,9 +151,9 @@ public final class RingWorldSettings extends SavedData {
             throw new IllegalArgumentException(
                     "RingWorld settings before format 5 require default generation settings");
         }
-        if (formatVersion < 6 && atmosphereAtm != RingGeometry.STANDARD_ATMOSPHERE_ATM) {
+        if (formatVersion < 7 && atmosphereFalloff != RingGeometry.DEFAULT_ATMOSPHERE_FALLOFF) {
             throw new IllegalArgumentException(
-                    "RingWorld settings before format 6 require the standard atmosphere");
+                    "RingWorld settings before format 7 require the default atmosphere falloff");
         }
         this.widthBlocks = widthBlocks;
         this.circumferenceBlocks = circumferenceBlocks;
@@ -163,7 +163,7 @@ public final class RingWorldSettings extends SavedData {
         this.terrainNoiseMapping = supportedMapping;
         this.wallStyle = wallStyle;
         this.generationSettings = generationSettings;
-        this.atmosphereAtm = atmosphereAtm;
+        this.atmosphereFalloff = atmosphereFalloff;
         this.formatVersion = formatVersion;
     }
 
@@ -214,7 +214,7 @@ public final class RingWorldSettings extends SavedData {
                 RingTerrainAtlas.SAMPLE_STEP_BLOCKS);
         RingDimensionReport report = RingDimensionReport.evaluate(
                 new RingGeometry(config.widthBlocks(), config.circumferenceBlocks(), false,
-                        config.atmosphereAtm()),
+                        config.atmosphereFalloff()),
                 config.wallHeightBlocks(), RingDimensionReport.VANILLA_OVERWORLD_BOTTOM_Y,
                 RingDimensionReport.VANILLA_OVERWORLD_TOP_Y_EXCLUSIVE,
                 config.wallStyle().thicknessBlocks(),
@@ -223,7 +223,7 @@ public final class RingWorldSettings extends SavedData {
                 config.widthBlocks(), config.circumferenceBlocks(), world.getSeed(),
                 config.wallHeightBlocks(), (int)RingGeometry.SURFACE_Y,
                 RingTerrainNoiseMapping.CURRENT, config.wallStyle(),
-                config.generationSettings(), config.atmosphereAtm(), FORMAT_VERSION);
+                config.generationSettings(), config.atmosphereFalloff(), FORMAT_VERSION);
         dev.ringworld.server.RingNether.onNewWorld(world, config.effectiveNetherTorus());
         created.setDirty();
         manager.set(STORAGE_KEY, created);
@@ -257,7 +257,7 @@ public final class RingWorldSettings extends SavedData {
                 saved.widthBlocks(), saved.circumferenceBlocks(), saved.generatorSeed(),
                 saved.wallHeightBlocks(), saved.surfaceReferenceY(),
                 saved.terrainNoiseMapping(), saved.wallStyle(), saved.generationSettings(),
-                saved.atmosphereAtm(), FORMAT_VERSION);
+                saved.atmosphereFalloff(), FORMAT_VERSION);
     }
 
     static Codec<RingWorldSettings> codecForTests() {
@@ -272,11 +272,11 @@ public final class RingWorldSettings extends SavedData {
     public int terrainNoiseMapping() { return terrainNoiseMapping; }
     public RingWallStyle wallStyle() { return wallStyle; }
     public RingWorldGenerationSettings generationSettings() { return generationSettings; }
-    public double atmosphereAtm() { return atmosphereAtm; }
+    public double atmosphereFalloff() { return atmosphereFalloff; }
     public int formatVersion() { return formatVersion; }
     public long layoutFingerprint() { return RingLayoutFingerprint.compute(this); }
     public RingGeometry geometry() {
-        return new RingGeometry(widthBlocks, circumferenceBlocks, false, atmosphereAtm);
+        return new RingGeometry(widthBlocks, circumferenceBlocks, false, atmosphereFalloff);
     }
 
     private static boolean hasExistingOverworldRegions(ServerLevel world) {

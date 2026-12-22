@@ -188,32 +188,34 @@ class RingWorldSettingsStorageTest {
     }
 
     @Test
-    void formatSixPersistsDesignedAtmosphereWhileOlderFormatsRequireTheStandard() {
+    void formatSevenPersistsTheAtmosphereFalloffWhileOlderFormatsRequireTheDefault() {
         RingWorldSettings designed = new RingWorldSettings(256, 16_384, 42L, 160, 64,
                 RingTerrainNoiseMapping.CURRENT, RingWallStyle.DEFAULT,
-                RingWorldGenerationSettings.DEFAULT, 0.35, RingWorldSettings.FORMAT_VERSION);
+                RingWorldGenerationSettings.DEFAULT, 0.004, RingWorldSettings.FORMAT_VERSION);
         var encoded = RingWorldSettings.codecForTests()
                 .encodeStart(JsonOps.INSTANCE, designed).getOrThrow();
         RingWorldSettings reopened = RingWorldSettings.codecForTests()
                 .parse(JsonOps.INSTANCE, encoded).getOrThrow();
 
-        assertEquals(0.35, designed.atmosphereAtm());
-        assertEquals(0.35, reopened.atmosphereAtm());
-        assertEquals(0.35, reopened.geometry().atmosphereAtm());
-        assertEquals(0.35, RingWorldSettings.upgradeToCurrentFormat(reopened).atmosphereAtm());
+        assertEquals(0.004, designed.atmosphereFalloff());
+        assertEquals(0.004, reopened.atmosphereFalloff());
+        assertEquals(0.004, reopened.geometry().atmosphereFalloff());
+        assertEquals(0.004, RingWorldSettings.upgradeToCurrentFormat(reopened).atmosphereFalloff());
         assertEquals(designed.layoutFingerprint(), reopened.layoutFingerprint(),
                 "the atmosphere is a visual/physics parameter, not part of the terrain identity");
 
-        RingWorldSettings formatFive = new RingWorldSettings(256, 16_384, 42L, 160, 5);
-        assertEquals(RingGeometry.STANDARD_ATMOSPHERE_ATM, formatFive.atmosphereAtm());
-        RingWorldSettings upgraded = RingWorldSettings.upgradeToCurrentFormat(formatFive);
+        RingWorldSettings formatSix = new RingWorldSettings(
+                256, 16_384, 42L, 160, 64, RingTerrainNoiseMapping.CURRENT, RingWallStyle.DEFAULT,
+                RingWorldGenerationSettings.DEFAULT, 6);
+        assertEquals(RingGeometry.DEFAULT_ATMOSPHERE_FALLOFF, formatSix.atmosphereFalloff());
+        RingWorldSettings upgraded = RingWorldSettings.upgradeToCurrentFormat(formatSix);
         assertEquals(RingWorldSettings.FORMAT_VERSION, upgraded.formatVersion());
-        assertEquals(RingGeometry.STANDARD_ATMOSPHERE_ATM, upgraded.atmosphereAtm());
+        assertEquals(RingGeometry.DEFAULT_ATMOSPHERE_FALLOFF, upgraded.atmosphereFalloff());
         assertThrows(IllegalArgumentException.class, () -> new RingWorldSettings(
                 256, 16_384, 42L, 160, 64, RingTerrainNoiseMapping.CURRENT, RingWallStyle.DEFAULT,
-                RingWorldGenerationSettings.DEFAULT, 0.5, 5));
+                RingWorldGenerationSettings.DEFAULT, 0.002, 6));
         assertThrows(IllegalArgumentException.class, () -> new RingWorldSettings(
                 256, 16_384, 42L, 160, 64, RingTerrainNoiseMapping.CURRENT, RingWallStyle.DEFAULT,
-                RingWorldGenerationSettings.DEFAULT, -1.0, RingWorldSettings.FORMAT_VERSION));
+                RingWorldGenerationSettings.DEFAULT, -0.001, RingWorldSettings.FORMAT_VERSION));
     }
 }

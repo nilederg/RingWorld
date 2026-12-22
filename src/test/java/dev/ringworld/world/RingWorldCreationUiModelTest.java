@@ -224,55 +224,60 @@ class RingWorldCreationUiModelTest {
     }
 
     @Test
-    void atmosphereParameterIsParsedFormattedAndSummarised() {
-        assertEquals(0.35, RingWorldCreationUiModel.atmosphereValue(" 0.35 "));
-        assertEquals("1.0", RingWorldCreationUiModel.formatAtmosphere(1.0));
-        assertEquals("0.35", RingWorldCreationUiModel.formatAtmosphere(0.35));
-        assertEquals("0.0", RingWorldCreationUiModel.formatAtmosphere(0.0));
-        assertEquals("2.5", RingWorldCreationUiModel.formatAtmosphere(2.5));
+    void atmosphereFalloffIsParsedFormattedAndSummarised() {
+        assertEquals(0.0025, RingWorldCreationUiModel.atmosphereFalloffValue(" 0.0025 "));
+        assertEquals("0.001", RingWorldCreationUiModel.formatFalloff(0.001));
+        assertEquals("0.0025", RingWorldCreationUiModel.formatFalloff(0.0025));
+        assertEquals("0.05", RingWorldCreationUiModel.formatFalloff(0.05));
+        assertEquals("0", RingWorldCreationUiModel.formatFalloff(0.0));
+        assertEquals("1", RingWorldCreationUiModel.formatFalloff(1.0));
         assertThrows(IllegalArgumentException.class,
-                () -> RingWorldCreationUiModel.atmosphereValue("dense"));
+                () -> RingWorldCreationUiModel.atmosphereFalloffValue("steep"));
         assertThrows(IllegalArgumentException.class,
-                () -> RingWorldCreationUiModel.atmosphereValue("8.5"));
+                () -> RingWorldCreationUiModel.atmosphereFalloffValue("0.06"));
         assertThrows(IllegalArgumentException.class,
-                () -> RingWorldCreationUiModel.atmosphereValue(""));
+                () -> RingWorldCreationUiModel.atmosphereFalloffValue(""));
 
         RingWorldCreationUiModel.Validation standard = RingWorldCreationUiModel.validate(
-                "16384", "256", "160", RingWallStyle.DEFAULT, RingWorldGenerationSettings.DEFAULT, "1.0");
-        RingWorldCreationUiModel.Validation vacuum = RingWorldCreationUiModel.validate(
+                "16384", "256", "160", RingWallStyle.DEFAULT, RingWorldGenerationSettings.DEFAULT, "0.001");
+        RingWorldCreationUiModel.Validation uniform = RingWorldCreationUiModel.validate(
                 "16384", "256", "160", RingWallStyle.DEFAULT, RingWorldGenerationSettings.DEFAULT, "0");
-        RingWorldCreationUiModel.Validation dense = RingWorldCreationUiModel.validate(
-                "16384", "256", "160", RingWallStyle.DEFAULT, RingWorldGenerationSettings.DEFAULT, "3.0");
+        RingWorldCreationUiModel.Validation steep = RingWorldCreationUiModel.validate(
+                "16384", "256", "160", RingWallStyle.DEFAULT, RingWorldGenerationSettings.DEFAULT, "0.01");
 
         assertTrue(standard.canApply());
-        assertEquals(1.0, standard.report().geometry().atmosphereAtm());
-        assertEquals(0.0, vacuum.report().geometry().atmosphereAtm());
-        assertEquals(3.0, dense.report().geometry().atmosphereAtm());
-        assertEquals(standard.report().canonicalChunkCount(), dense.report().canonicalChunkCount(),
-                "the atmosphere must never change layout admission or cost");
-        assertEquals(standard.metricLines(), dense.metricLines());
+        assertEquals(0.001, standard.report().geometry().atmosphereFalloff());
+        assertEquals(0.0, uniform.report().geometry().atmosphereFalloff());
+        assertEquals(0.01, steep.report().geometry().atmosphereFalloff());
+        assertEquals(standard.report().canonicalChunkCount(), steep.report().canonicalChunkCount(),
+                "the atmosphere falloff must never change layout admission or cost");
+        assertEquals(standard.metricLines(), steep.metricLines());
 
-        assertEquals("Air 1.0 atm: H 2,584 blocks; rim top holds 1.2% of the column; axis 60% of surface",
-                RingWorldCreationUiModel.atmosphereSummary(standard.report().geometry(), 160));
-        assertEquals("Air: vacuum. No haze, no scattering.",
-                RingWorldCreationUiModel.atmosphereSummary(vacuum.report().geometry(), 160));
+        // Readout: fixed 1 atm surface, pressure at Y=320 and at the spin axis.
+        assertEquals("Air: Y320 0.774 atm; axis 0.074 atm (surface 1 atm, falloff 0.001 per block)",
+                RingWorldCreationUiModel.airPressureSummary(standard.report().geometry()));
+        assertEquals("Air: Y320 1.000 atm; axis 1.000 atm (surface 1 atm, falloff 0 per block)",
+                RingWorldCreationUiModel.airPressureSummary(uniform.report().geometry()));
+        assertEquals(320, RingWorldCreationUiModel.AIR_PRESSURE_READOUT_Y);
+        assertTrue(RingWorldCreationUiModel.airPressureSummary(steep.report().geometry())
+                .startsWith("Air: Y320 0.077 atm; axis 0.000 atm"));
 
         RingWorldCreationUiModel.Validation broken = RingWorldCreationUiModel.validate(
                 "16384", "256", "160", RingWallStyle.DEFAULT, RingWorldGenerationSettings.DEFAULT,
-                "dense");
+                "steep");
         assertFalse(broken.canApply());
-        assertTrue(broken.errors().stream().anyMatch(error -> error.startsWith("Atmosphere")));
+        assertTrue(broken.errors().stream().anyMatch(error -> error.startsWith("Air falloff")));
     }
 
     @Test
-    void confirmationNamesTheDesignedAtmosphere() {
-        RingWorldCreationUiModel.Validation vacuum = RingWorldCreationUiModel.validate(
-                "16384", "256", "160", RingWallStyle.DEFAULT, RingWorldGenerationSettings.DEFAULT, "0");
+    void confirmationNamesTheDesignedAir() {
+        RingWorldCreationUiModel.Validation steep = RingWorldCreationUiModel.validate(
+                "16384", "256", "160", RingWallStyle.DEFAULT, RingWorldGenerationSettings.DEFAULT, "0.01");
 
-        assertTrue(RingWorldCreationUiModel.confirmationCopy(vacuum.report(), true)
-                .contains("air 0.0 atm"));
+        assertTrue(RingWorldCreationUiModel.confirmationCopy(steep.report(), true)
+                .contains("air Y320 0.08 atm, axis 0.00 atm"));
         assertTrue(RingWorldCreationUiModel.confirmationCopy(
                 RingWorldCreationUiModel.validate("16384", "256", "160").report(), true)
-                .contains("air 1.0 atm"));
+                .contains("air Y320 0.77 atm, axis 0.07 atm"));
     }
 }

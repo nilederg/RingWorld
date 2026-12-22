@@ -9,45 +9,40 @@ import net.minecraft.world.phys.Vec3;
  * the finite width in the Overworld and a second period in the marked Nether. Canonical Y points towards the ring centre (local up).
  */
 public record RingGeometry(int widthBlocks, int circumferenceBlocks, boolean toroidal,
-                           double atmosphereAtm) {
+                           double atmosphereFalloff) {
     /**
      * Fixed surface gravity the ring's spin is built around, in blocks/s^2.
      * Every other dynamical quantity is derived from the chosen circumference
      * and this constant.
      */
     public static final double SURFACE_GRAVITY = 32.0;
-    /** Sea-level pressure of the reference Overworld atmosphere, in atm. */
-    public static final double STANDARD_ATMOSPHERE_ATM = 1.0;
-    /** Upper admission limit for a designed atmosphere, in atm. */
-    public static final double MAX_ATMOSPHERE_ATM = 8.0;
+    /** Air pressure at the reference surface, in atm. Not configurable. */
+    public static final double SURFACE_PRESSURE_ATM = 1.0;
     /**
-     * Reference air temperature of the one-parameter atmosphere model, in
-     * kelvin. Atmosphere pressure is the single free parameter; the scale
-     * height it produces follows from this temperature, dry air's molar mass,
-     * and the ring's own surface gravity.
+     * Default exponential falloff rate in e-folds per block: pressure drops by
+     * one e-fold every 1,000 blocks of altitude, and the ring's own axis is
+     * the far end of the profile.
      */
-    public static final double ATMOSPHERE_TEMPERATURE_KELVIN = 288.15;
-    /** Molar mass of dry air, in kg/mol. */
-    public static final double AIR_MOLAR_MASS_KG_PER_MOL = 0.02897;
-    /** Universal gas constant, in J/(mol*K). */
-    public static final double IDEAL_GAS_CONSTANT = 8.314_462_618;
+    public static final double DEFAULT_ATMOSPHERE_FALLOFF = 0.001;
+    /** Upper admission limit for the falloff rate, in e-folds per block. */
+    public static final double MAX_ATMOSPHERE_FALLOFF = 0.05;
 
     public RingGeometry(int widthBlocks, int circumferenceBlocks) {
-        this(widthBlocks, circumferenceBlocks, false, STANDARD_ATMOSPHERE_ATM);
+        this(widthBlocks, circumferenceBlocks, false, DEFAULT_ATMOSPHERE_FALLOFF);
     }
 
     public RingGeometry(int widthBlocks, int circumferenceBlocks, boolean toroidal) {
-        this(widthBlocks, circumferenceBlocks, toroidal, STANDARD_ATMOSPHERE_ATM);
+        this(widthBlocks, circumferenceBlocks, toroidal, DEFAULT_ATMOSPHERE_FALLOFF);
     }
 
     public RingGeometry netherTorus() {
         if (toroidal) throw new IllegalStateException("Expected Overworld geometry");
         return new RingGeometry(Math.multiplyExact(widthBlocks, 8), circumferenceBlocks, true,
-                atmosphereAtm);
+                atmosphereFalloff);
     }
 
-    /** Same ring with a different designed surface pressure; the layout is unchanged. */
-    public RingGeometry withAtmosphereAtm(double value) {
+    /** Same ring with a different atmosphere falloff rate; the layout is unchanged. */
+    public RingGeometry withAtmosphereFalloff(double value) {
         return new RingGeometry(widthBlocks, circumferenceBlocks, toroidal, value);
     }
 
@@ -72,12 +67,13 @@ public record RingGeometry(int widthBlocks, int circumferenceBlocks, boolean tor
         if (circumferenceBlocks < RingWorldSettings.MIN_CIRCUMFERENCE || circumferenceBlocks % 16 != 0) {
             throw new IllegalArgumentException("circumference must be a safe 16-block multiple");
         }
-        if (!Double.isFinite(atmosphereAtm) || atmosphereAtm < 0.0
-                || atmosphereAtm > MAX_ATMOSPHERE_ATM) {
+        if (!Double.isFinite(atmosphereFalloff) || atmosphereFalloff < 0.0
+                || atmosphereFalloff > MAX_ATMOSPHERE_FALLOFF) {
             throw new IllegalArgumentException(
-                    "atmosphere pressure must be between 0 and " + MAX_ATMOSPHERE_ATM + " atm");
+                    "atmosphere falloff must be between 0 and " + MAX_ATMOSPHERE_FALLOFF
+                            + " e-folds per block");
         }
-        if (atmosphereAtm == 0.0) atmosphereAtm = 0.0;
+        if (atmosphereFalloff == 0.0) atmosphereFalloff = 0.0;
     }
 
     public double radius() {
@@ -123,93 +119,64 @@ public record RingGeometry(int widthBlocks, int circumferenceBlocks, boolean tor
     /** Angular velocity of the ring  */
     public double angularVelocity() { return edgeVelocity() / radius(); }
 
-    /** Squared angular velocity; equals g/R because the spin is chosen for one surface g. */
-    public double angularVelocitySquared() { return SURFACE_GRAVITY / radius(); }
-
     /** Rotational period of the ring. Day length if the sun is outside. */
     public double period() { return 2.0 * Math.PI / angularVelocity(); }
 
     // ------------------------------------------------------------------
-    // Atmosphere model (one parameter: surface pressure).
+    // Internal atmosphere model (one parameter: exponential falloff rate).
     //
-    // The ring holds its air against the inner surface with centrifugal
-    // force, so "down" is outward and the effective gravity weakens with
-    // altitude: g(r) = omega^2 * r for r = R - h. Treating the air as an
-    // isothermal ideal gas at ATMOSPHERE_TEMPERATURE_KELVIN gives
+    // Surface pressure is fixed at SURFACE_PRESSURE_ATM and air pressure falls
+    // exponentially with altitude h above the reference surface:
     //
-    //   d ln p / dh = M * omega^2 * (R - h) / (R_gas * T)
-    //   p(h) / p0   = exp( -(M * omega^2 / (R_gas T)) * (R*h - h^2/2) )
+    //   p(h) = SURFACE_PRESSURE_ATM * exp(-falloff * h)
     //
-    // which reduces to the familiar exp(-h/H) with the scale height
-    // H = R_gas*T/(M*g) while h << R, and stays exact when h approaches the
-    // radius (which happens quickly: at the default circumference H is
-    // almost R). The atmosphere is specified by its surface pressure alone;
-    // column fractions, the reachable top, and the rim's share of the
-    // column are all derived below.
+    // Falloff is in e-folds per block, so 1/falloff is the e-fold altitude and
+    // zero means uniform 1 atm air throughout the interior. Altitude stops at
+    // the spin axis (h = radius()).
+    //
+    // This is deliberately a designer's curve, not a physical derivation: no
+    // temperature, molar mass or rotating-frame hydrostatic integration is
+    // modelled. The value drives the Y=320 and axis pressure readouts in the
+    // ring customizer and the pressure scaling of atmospheric drag
+    // (RingRotationPhysics.airDragRetention). Aerial haze is owned by a future
+    // shader; the Atlas keeps both haze endpoints at zero regardless of this
+    // value.
     // ------------------------------------------------------------------
 
-    /** True when the designed surface pressure admits any air at all. */
-    public boolean hasAtmosphere() { return atmosphereAtm > 0.0; }
-
-    /** Isothermal scale height at the reference surface, in blocks: R_gas*T/(M*g). */
+    /**
+     * Altitude gained per e-fold of pressure loss, in blocks. Infinite when
+     * the falloff rate is zero (uniform pressure).
+     */
     public double atmosphereScaleHeight() {
-        return IDEAL_GAS_CONSTANT * ATMOSPHERE_TEMPERATURE_KELVIN
-                / (AIR_MOLAR_MASS_KG_PER_MOL * SURFACE_GRAVITY);
+        return atmosphereFalloff > 0.0 ? 1.0 / atmosphereFalloff : Double.POSITIVE_INFINITY;
     }
 
     /**
-     * Pressure as a fraction of the surface pressure at an altitude above the
-     * reference surface, from the exact rotating-frame hydrostatic solution.
-     * Altitudes outside the interior clamp to the surface or to the spin axis.
+     * Static air pressure, in atm, at an altitude above the reference surface.
+     * Altitudes clamp to the surface and to the spin axis.
      */
-    public double atmospherePressureRatioAt(double altitudeBlocks) {
+    public double atmospherePressureAtAltitude(double altitudeBlocks) {
         double altitude = Math.max(0.0, Math.min(altitudeBlocks, radius()));
-        double column = altitude * (radius() - altitude * 0.5);
-        double exponent = AIR_MOLAR_MASS_KG_PER_MOL * angularVelocitySquared() * column
-                / (IDEAL_GAS_CONSTANT * ATMOSPHERE_TEMPERATURE_KELVIN);
-        return StrictMath.exp(-exponent);
+        return SURFACE_PRESSURE_ATM * StrictMath.exp(-atmosphereFalloff * altitude);
     }
 
-    /** Absolute pressure at an altitude above the reference surface, in atm. */
-    public double atmospherePressureAt(double altitudeBlocks) {
-        return atmosphereAtm * atmospherePressureRatioAt(altitudeBlocks);
+    /** Static air pressure, in atm, at an intrinsic Y coordinate. */
+    public double atmospherePressureAtY(double intrinsicY) {
+        return atmospherePressureAtAltitude(intrinsicY - SURFACE_Y);
     }
 
-    /**
-     * Fraction of the whole atmospheric column that lies above an altitude.
-     * Hydrostatic equilibrium makes this equal to the local pressure ratio, so
-     * a rim whose top sits at that altitude can only retain the remainder.
-     */
-    public double atmosphereFractionAbove(double altitudeBlocks) {
-        return atmospherePressureRatioAt(altitudeBlocks);
+    /** Static air pressure, in atm, at the spin axis, the far end of the profile. */
+    public double atmospherePressureAtAxis() {
+        return atmospherePressureAtAltitude(radius());
     }
 
-    /** Fraction of the atmospheric column held below an altitude such as a rim top. */
-    public double atmosphereFractionBelow(double altitudeBlocks) {
-        return 1.0 - atmospherePressureRatioAt(altitudeBlocks);
-    }
-
-    /** Lowest pressure ratio the interior can reach, at the spin axis. */
-    public double atmosphereAxisPressureRatio() {
-        return atmospherePressureRatioAt(radius());
-    }
-
-    /**
-     * Altitude at which the pressure has dropped to {@code fractionOfSurface}
-     * of the surface pressure, or {@link #radius()} when the atmosphere still
-     * exceeds that fraction at the spin axis (it fills the interior).
-     */
-    public double atmosphereTopAltitude(double fractionOfSurface) {
-        if (!(fractionOfSurface > 0.0) || fractionOfSurface > 1.0) {
+    /** Altitude at which pressure has dropped to {@code fraction} of the surface value. */
+    public double atmosphereAltitudeAtFraction(double fraction) {
+        if (!(fraction > 0.0) || fraction > 1.0) {
             throw new IllegalArgumentException("pressure fraction must be in (0, 1]");
         }
-        if (fractionOfSurface == 1.0) return 0.0;
-        double eFolds = -StrictMath.log(fractionOfSurface);
-        double radius = radius();
-        double discriminant = radius * radius
-                - 2.0 * radius * atmosphereScaleHeight() * eFolds;
-        if (discriminant <= 0.0) return radius;
-        return radius - Math.sqrt(discriminant);
+        if (fraction == 1.0 || atmosphereFalloff == 0.0) return 0.0;
+        return Math.min(radius(), -StrictMath.log(fraction) / atmosphereFalloff);
     }
 
     /**
