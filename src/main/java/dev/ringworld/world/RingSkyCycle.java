@@ -53,14 +53,25 @@ public final class RingSkyCycle {
      */
     public static float starFieldAngleRadians(
             RingGeometry geometry, double cameraX, double gameTimeTicks) {
+        return wrapAngleRadians(starFieldAngleUnwrappedRadians(geometry, cameraX, gameTimeTicks));
+    }
+
+    /**
+     * The same angle without the one-turn wrap: negative and unbounded, so
+     * differences between two samples are the true signed rotation even when
+     * the wrapped value has just crossed a turn. Consumers that accumulate or
+     * blend the rotation (the inertial look anchoring) must use this rather
+     * than subtracting two wrapped angles.
+     */
+    public static double starFieldAngleUnwrappedRadians(
+            RingGeometry geometry, double cameraX, double gameTimeTicks) {
         if (geometry == null) throw new IllegalArgumentException("ring geometry is required");
         if (!Double.isFinite(gameTimeTicks)) {
             throw new IllegalArgumentException("game time must be finite");
         }
         // Angle in radians
-        double angle = -geometry.angleAt(cameraX)
-                + (gameTimeTicks / TICKS_PER_SECOND) * geometry.angularVelocity();
-        return wrapAngleRadians(angle);
+        return -geometry.angleAt(cameraX)
+                + (gameTimeTicks / TICKS_PER_SECOND) * -geometry.angularVelocity();
     }
 
     private static float wrapAngleRadians(double angle) {

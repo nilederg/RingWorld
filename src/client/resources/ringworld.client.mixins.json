@@ -6,6 +6,7 @@
   "client": [
     "AxisFlightPlayerMixin",
     "GlidingPlayerRotationMixin",
+    "RingLookAnchoringMixin",
     "ClientLevelRotationPhysicsMixin",
     "CompassAngleStateFixtureAccessor",
     "CompassAngleStateMixin",
