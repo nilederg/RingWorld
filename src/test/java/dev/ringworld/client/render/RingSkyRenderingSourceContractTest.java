@@ -52,7 +52,11 @@ class RingSkyRenderingSourceContractTest {
         assertTrue(source.contains("RingGeometry geometry = ClientRingState.geometry()"));
         assertTrue(source.contains("ClientRingState.skyProfile()"));
         assertTrue(source.contains("RingSkyCycle.starBrightness("));
-        assertTrue(source.contains("RingSkyCycle.starFieldAngleRadians("));
+        int starAngleCall = source.indexOf("RingSkyCycle.starFieldAngleRadians(");
+        assertTrue(starAngleCall >= 0);
+        assertTrue(source.substring(starAngleCall,
+                        Math.min(source.length(), starAngleCall + 240)).contains("tickProgress"),
+                "star field angle must consume the per-frame partial tick, not whole ticks only");
         assertTrue(source.contains("RingSkyCycle.FIXED_SUN_ANGLE_RADIANS"));
         assertTrue(source.contains("profile.lightSource().halfWidth()"));
         assertTrue(source.contains("RingSkyCycle.sunAlphaScale(profile)"));

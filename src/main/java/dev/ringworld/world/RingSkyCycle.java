@@ -21,15 +21,52 @@ public final class RingSkyCycle {
     public static final float SUN_ANGULAR_HALF_WIDTH_DEGREES =
             (float)Math.toDegrees(Math.atan((SUN_HALF_WIDTH * SUN_VISIBLE_TEXTURE_SCALE) / 100.0F));
     public static final float SUN_RENDER_DISTANCE = 100.0F;
+    /** Vanilla's fixed 20 Hz game tick, used to turn tick counts into rotation seconds. */
+    public static final double TICKS_PER_SECOND = 20.0;
 
     private RingSkyCycle() { }
 
-    /** Keeps one star field fixed to the ring's rotation while the local tangent frame rotates. */
-    public static float starFieldAngleRadians(RingGeometry geometry, double cameraX, long gameTime) {
+    /**
+     * Keeps one star field fixed to the ring's rotation while the local tangent
+     * frame rotates.
+     *
+     * <p>Whole game ticks place the field, so the result is always anchored to
+     * the tick state that drives the ring. {@code partialTick} is how far the
+     * current tick has visually advanced ({@code [0, 1)}, from the renderer's
+     * {@code DeltaTracker}); it lets the field turn every rendered frame instead
+     * of once per tick. Because the ring turns at a constant angular velocity,
+     * that linear sub-tick interpolation is exact, not an ease, and it collapses
+     * onto the tick value at {@code partialTick == 0}.</p>
+     */
+    public static float starFieldAngleRadians(
+            RingGeometry geometry, double cameraX, long gameTimeTicks, float partialTick) {
+        double fraction = Float.isFinite(partialTick)
+                ? Math.max(0.0, Math.min(1.0, partialTick))
+                : 0.0;
+        return starFieldAngleRadians(geometry, cameraX, gameTimeTicks + fraction);
+    }
+
+    /**
+     * Tick-anchored core of {@link #starFieldAngleRadians(RingGeometry, double, long, float)}.
+     * {@code gameTimeTicks} is in game ticks and may be fractional; an integer
+     * value reproduces the tick-exact ring position.
+     */
+    public static float starFieldAngleRadians(
+            RingGeometry geometry, double cameraX, double gameTimeTicks) {
         if (geometry == null) throw new IllegalArgumentException("ring geometry is required");
+        if (!Double.isFinite(gameTimeTicks)) {
+            throw new IllegalArgumentException("game time must be finite");
+        }
         // Angle in radians
-        double angle = -geometry.angleAt(cameraX) + (gameTime / 20.0) * geometry.angularVelocity();
-        return (float)(angle - Math.floor(angle / (Math.PI * 2.0)) * (Math.PI * 2.0));
+        double angle = -geometry.angleAt(cameraX)
+                + (gameTimeTicks / TICKS_PER_SECOND) * geometry.angularVelocity();
+        return wrapAngleRadians(angle);
+    }
+
+    private static float wrapAngleRadians(double angle) {
+        double turn = Math.PI * 2.0;
+        double wrapped = angle - Math.floor(angle / turn) * turn;
+        return (float)(wrapped >= turn ? 0.0 : wrapped);
     }
 
     /** Returns a fixed backdrop RGB, or {@code -1} for Minecraft's native atmosphere. */

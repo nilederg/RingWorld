@@ -84,9 +84,13 @@ abstract class SkyRenderingMixin {
             if (starBrightness > 0.0F) {
                 poseStack.pushPose();
                 poseStack.mulPose(Axis.YP.rotationDegrees(-90.0F));
+                // Whole game ticks anchor the field to the ring; tickProgress is
+                // vanilla's own partial tick for this frame, so the stars advance
+                // between tick positions instead of snapping once per tick.
                 poseStack.mulPose(Axis.XP.rotation(
                         RingSkyCycle.starFieldAngleRadians(
-                                geometry, camera.getPosition().x, level.getGameTime())));
+                                geometry, camera.getPosition().x,
+                                level.getGameTime(), tickProgress)));
                 RenderSystem.setShaderColor(
                         starBrightness, starBrightness, starBrightness, starBrightness);
                 FogRenderer.setupNoFog();

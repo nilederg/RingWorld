@@ -35,6 +35,46 @@ class RingSkyCycleTest {
     }
 
     @Test
+    void starFieldAdvancesEveryFrameWhileStayingAnchoredToTicks() {
+        double perTick = GEOMETRY.angularVelocity() / RingSkyCycle.TICKS_PER_SECOND;
+        long tick = 1_234L;
+        // A zero partial tick is exactly the tick-only position, so the render
+        // path never drifts from the tick state that drives the ring.
+        assertEquals(RingSkyCycle.starFieldAngleRadians(GEOMETRY, 37.25, tick),
+                RingSkyCycle.starFieldAngleRadians(GEOMETRY, 37.25, tick, 0.0F), 0.0F);
+        // A partial tick of one lands exactly on the next tick's position.
+        assertEquals(RingSkyCycle.starFieldAngleRadians(GEOMETRY, 37.25, tick + 1L),
+                RingSkyCycle.starFieldAngleRadians(GEOMETRY, 37.25, tick, 1.0F), 0.000_01F);
+        // Sub-tick frames cover the whole tick at the ring's constant angular
+        // velocity, so consecutive frames are evenly spaced instead of snapping.
+        float previous = RingSkyCycle.starFieldAngleRadians(GEOMETRY, 37.25, tick, 0.0F);
+        for (int frame = 1; frame <= 8; frame++) {
+            float current = RingSkyCycle.starFieldAngleRadians(
+                    GEOMETRY, 37.25, tick, frame / 8.0F);
+            double expectedStep = perTick / 8.0;
+            assertEquals(expectedStep, angleDelta(previous, current), 0.000_01);
+            previous = current;
+        }
+    }
+
+    @Test
+    void fractionalStarFieldTimeClampsBadPartialTicksToTheTickPosition() {
+        assertEquals(RingSkyCycle.starFieldAngleRadians(GEOMETRY, 512.0, 400L),
+                RingSkyCycle.starFieldAngleRadians(GEOMETRY, 512.0, 400L, Float.NaN), 0.0F);
+        assertEquals(RingSkyCycle.starFieldAngleRadians(GEOMETRY, 512.0, 400L),
+                RingSkyCycle.starFieldAngleRadians(GEOMETRY, 512.0, 400L, -0.25F), 0.0F);
+        assertEquals(RingSkyCycle.starFieldAngleRadians(GEOMETRY, 512.0, 400L, 1.0F),
+                RingSkyCycle.starFieldAngleRadians(GEOMETRY, 512.0, 400L, 2.5F), 0.0F);
+    }
+
+    /** Shortest positive step between two wrapped angles, in radians. */
+    private static double angleDelta(float from, float to) {
+        double turn = Math.PI * 2.0;
+        double delta = (to - from) % turn;
+        return delta < 0.0 ? delta + turn : delta;
+    }
+
+    @Test
     void backdropPoliciesPreserveAtmosphereAndFixDarkModes() {
         assertEquals(-1, RingSkyCycle.fixedBackdropRgb(RingSkyProfile.DEFAULT));
         assertEquals(0x050810, RingSkyCycle.fixedBackdropRgb(new RingSkyProfile(
