@@ -5,9 +5,8 @@
   "compatibilityLevel": "JAVA_21",
   "client": [
     "AxisFlightPlayerMixin",
-    "AxisFlightCameraMixin",
     "GlidingPlayerRotationMixin",
-    "AxisFlightMouseMixin",
+    "ClientLevelRotationPhysicsMixin",
     "CompassAngleStateFixtureAccessor",
     "CompassAngleStateMixin",
     "CreateWorldScreenInvoker",
@@ -36,6 +35,7 @@
     "LegacyTerrainHandoffBlendMixin",
     "DetachedCameraVisibilityMixin",
     "LevelRendererMixin",
+    "ClientEntityTangentialScaleMixin",
     "ClientChunkMapMixin",
     "ClientConnectionMixin",
     "ClientPlayNetworkHandlerMixin",

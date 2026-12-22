@@ -39,7 +39,6 @@ public final class RingDistortionTuning {
     }
     public interface AxisView {
         boolean ringworld$canCross();
-        float ringworld$roll(float partial);
     }
 
     public static float axisBlend(RingGeometry geometry, Vec3 eye) {

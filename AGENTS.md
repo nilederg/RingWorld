@@ -419,20 +419,17 @@ updating all documentation and tests.
 5. **Canonicalize at ownership boundaries.** Convert presentation coordinates
    when data enters canonical storage or leaves the client. Do not scatter
    `% circumference` through unrelated code.
-6. **Gameplay gravity stays vanilla `-Y`.** Intrinsic coordinates make this
-   local outward gravity once rendered on the cylinder. There is no radial
-   physics rewrite.
-7. **Real chunks are authoritative.** The terrain atlas and complete-ring GPU
+6. **Real chunks are authoritative.** The terrain atlas and complete-ring GPU
    surface are visual LOD only. They do not provide collision, entities,
    block interaction, or simulation.
-8. **World dimensions are immutable after first Overworld load.** Bootstrap
+7. **World dimensions are immutable after first Overworld load.** Bootstrap
    config creates `RingWorldSettings`; saved settings win thereafter.
-9. **Only the Overworld is curved and uses the Atlas.** The marked Nether
+8. **Only the Overworld is curved and uses the Atlas.** The marked Nether
    wraps X and Z without curvature. Guard topology by dimension and saved
    marker. Unmarked Nether saves and the End are non-periodic.
-10. **Normal render distance is intentional.** The discarded forced
-    100-chunk experiment caused unacceptable CPU/GPU cost. Do not restore it
-    as the distant-visibility solution.
+9. **Normal render distance is intentional.** The discarded forced
+   100-chunk experiment caused unacceptable CPU/GPU cost. Do not restore it
+   as the distant-visibility solution.
 
 ## Coordinate vocabulary
 

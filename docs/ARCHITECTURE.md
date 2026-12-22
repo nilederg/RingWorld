@@ -751,8 +751,11 @@ turns that direction into radial outward/down at each point on the band. The
 `gravityAt` method reports physical outward direction for renderers and
 compatibility callers, but it is not used to replace entity physics.
 
-This preserves vanilla assumptions in movement, fluids, fall damage, mobs,
-vehicles, and projectiles.
+Vanilla gravity equals the ring's centrifugal acceleration at the reference
+surface (`omega^2 * R = 32` blocks/s^2), so `RingRotationPhysics` supplies only
+the residual rotating-frame terms (Coriolis plus the height-dependent
+centrifugal remainder) and applies them to every ticked Overworld entity.
+Friction, fluids, fall damage, mobs, vehicles, and projectiles stay vanilla.
 
 ## Failure boundaries
 
